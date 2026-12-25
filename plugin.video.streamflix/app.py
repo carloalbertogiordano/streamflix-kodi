@@ -1,5 +1,4 @@
 """StreamFlix's TV interface as a Kodi window."""
-import json
 import threading
 import traceback
 
@@ -7,13 +6,13 @@ import xbmc
 import xbmcgui
 
 import backend
+import playback
+from playback import episode_title
 from store import Store, episode, movie
 
 SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TO_CONTENT = 10, 201, 301, 302, 99
 GRID, EPISODES, PROVIDERS, FIRST_ROW, ROWS = 400, 500, 600, 2000, 24
-PLAYING = "streamflix.playing"  # Kodi home window property, read by service.py.
 RUNNING = "streamflix.running"
-RESUME_FROM = 20  # Seconds. StreamFlix ignores anything shorter too.
 HERO_SECONDS = 8
 
 SECTIONS = [
@@ -36,10 +35,7 @@ def meta(show):
 
 
 def episode_info(video):
-    title = video["title"] or ""
-    if title in ("", str(video["number"])):
-        title = "Episodio %d" % video["number"]
-    return "S%d E%d  %s" % (video["season"], video["number"], title)
+    return "S%d E%d  %s" % (video["season"], video["number"], episode_title(video))
 
 
 def bar(fraction):
@@ -359,7 +355,7 @@ class App(xbmcgui.WindowXML):
         show, season = page["show"], page["season"]
         self.setProperty("title", "%s  •  Stagione %d" % (show["title"], season))
         self.fill(EPISODES, [
-            Card(show, episode_info(episode(season, e)).split("  ", 1)[1], "Episodio %d" % e["number"],
+            Card(show, episode_title(episode(season, e)), "Episodio %d" % e["number"],
                  video=episode(season, e), poster=e.get("poster") or show.get("banner"), plot=e.get("overview") or "", resume=True)
             for e in page["episodes"]])
         if not page["episodes"]:
@@ -577,35 +573,12 @@ class App(xbmcgui.WindowXML):
 
     def play(self, card):
         show, video = card.show, card.video
-        self.load(lambda: backend.resolve(self.provider, show, video), lambda stream: self.start_video(show, video, *stream))
 
-    def start_video(self, show, video, url, hls, subtitles):
-        state = self.store.videos(self.provider, show).get((video["season"], video["number"]))
-        item = xbmcgui.ListItem(show["title"], path=url, offscreen=True)
-        item.setArt({"poster": backend.image(show.get("poster")), "thumb": backend.image(show.get("poster")),
-                     "fanart": backend.image(show.get("banner"))})
-        tag = item.getVideoInfoTag()
-        if show["type"] == "movie":
-            tag.setMediaType("movie")
-            tag.setTitle(show["title"])
-        else:
-            tag.setMediaType("episode")
-            tag.setTitle(episode_info(video).split("  ", 1)[1])
-            tag.setTvShowTitle(show["title"])
-            tag.setSeason(video["season"])
-            tag.setEpisode(video["number"])
-        if hls:
-            item.setMimeType("application/vnd.apple.mpegurl")
-            item.setContentLookup(False)
-        if state and state["position"] > RESUME_FROM:
-            item.setProperty("StartOffset", str(state["position"]))
-        item.setSubtitles(subtitles)
-        keep = ("type", "id", "title", "poster", "banner")
-        xbmcgui.Window(10000).setProperty(PLAYING, json.dumps({
-            "url": url, "provider": self.provider, "show": {k: show.get(k) for k in keep},
-            "video": {k: video[k] for k in ("season", "number", "episode_id", "title")}}))
-        self.remember_focus()
-        self.player.play(url, item)
+        def start(stream):
+            self.remember_focus()
+            playback.start(self.store, self.provider, show, video, stream)
+
+        self.load(lambda: backend.resolve(self.provider, show, video), start)
 
 
 def main():

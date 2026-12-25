@@ -13,7 +13,8 @@ import xbmc
 import xbmcaddon
 import xbmcvfs
 
-ADDON = xbmcaddon.Addon("plugin.video.streamflix")
+ID = "plugin.video.streamflix"
+ADDON = xbmcaddon.Addon(ID)
 PATH = xbmcvfs.translatePath(ADDON.getAddonInfo("path"))
 PROFILE = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
 os.makedirs(PROFILE, exist_ok=True)

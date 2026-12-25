@@ -1,0 +1,16 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: it_it\n"
+
+msgctxt "#32001"
+msgid "Playback"
+msgstr "Riproduzione"
+
+msgctxt "#32002"
+msgid "Play the next episode automatically"
+msgstr "Riproduzione automatica del prossimo episodio"
+
+msgctxt "#32003"
+msgid "Seconds before the end to switch"
+msgstr "Secondi prima della fine per passare al prossimo"

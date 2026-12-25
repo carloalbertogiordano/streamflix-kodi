@@ -9,9 +9,15 @@ sys.dont_write_bytecode = True
 for name in ("xbmc", "xbmcaddon", "xbmcgui", "xbmcvfs"):
     sys.modules[name] = MagicMock()
 sys.modules["xbmc"].Player = object
+sys.modules["xbmcgui"].WindowXMLDialog = type("Dialog", (), {
+    "__init__": lambda self, *args: None, "setProperty": lambda *args: None, "show": lambda self: None, "close": lambda self: None})
+addon = sys.modules["xbmcaddon"].Addon.return_value
+addon.getSettingBool.return_value = True
+addon.getSettingInt.return_value = 3
 sys.modules["xbmcvfs"].translatePath.return_value = tempfile.mkdtemp()
 sys.path.insert(0, str(Path(__file__).parent.parent / "plugin.video.streamflix"))
 import backend
+import playback
 import service
 
 SHOW = {"type": "tv", "id": "s", "title": "Serie", "poster": None, "banner": None}
@@ -24,7 +30,12 @@ player.getPlayingFile = lambda: "url"
 player.getTotalTime = lambda: 1000
 
 
-def play(number, *positions, url="url"):
+started = []
+playback.start = lambda store, provider, show, video, stream: started.append((video["season"], video["number"]))
+backend.resolve = lambda provider, show, video: ("next", True, [])
+
+
+def play(number, *positions, url="url", action=lambda: None, ended=False):
     video = {"season": 1, "number": number, "episode_id": "e1%d" % number, "title": "T"}
     playing = {"url": url, "provider": "P", "show": SHOW, "video": video}
     service.xbmcgui.Window.return_value.getProperty.return_value = json.dumps(playing)
@@ -32,7 +43,11 @@ def play(number, *positions, url="url"):
     for position in positions:
         player.getTime = lambda: position
         player.poll()
-    player.onPlayBackStopped()
+        if player.next:
+            player.next.result()  # Wait for the background lookup, then look again.
+            player.poll()
+        action()
+    (player.onPlayBackEnded if ended else player.onPlayBackStopped)()
     player.queue_next()
     return [(v["season"], v["number"], v["position"]) for _, v in player.store.continue_watching("P")]
 
@@ -42,4 +57,29 @@ assert play(1, 5) == [], "a few seconds do not count"
 assert play(1, 300, 304) == [(1, 1, 304)], "stopping saves the exact position"
 assert play(1, 950, 990) == [(1, 2, 0)], "a finished episode offers the next one"
 assert play(2, 950) == [(2, 1, 0)], "and moves on to the next season"
+assert not started, "stopping by hand never starts the next episode"
+
+
+def press(choice):
+    def action():
+        assert player.box, "the box must be visible"
+        player.box.choice = choice
+        player.poll()
+    return action
+
+
+play(1, 945)
+assert not started and not player.box
+play(1, 975, action=press("play"))
+assert started == [(1, 2)]
+play(1, 975, action=press("hide"))
+assert started == [(1, 2)] and not player.box
+play(2, 998)
+assert started == [(1, 2), (2, 1)], "switches by itself near the end"
+play(1, 996, ended=True)
+assert started[2:] == [(1, 2)], "also when the video ends between two checks"
+play(1, 970, ended=True)
+addon.getSettingBool.return_value = False
+play(1, 998, ended=True)
+assert len(started) == 3, "not after a dropped connection, nor when switched off"
 print("ok")
