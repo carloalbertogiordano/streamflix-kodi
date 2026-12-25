@@ -1,0 +1,145 @@
+"""Talks to the local StreamFlix backend."""
+import json
+import os
+import re
+import shutil
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote, urlencode, urljoin
+
+import xbmc
+import xbmcaddon
+import xbmcvfs
+
+ADDON = xbmcaddon.Addon("plugin.video.streamflix")
+PATH = xbmcvfs.translatePath(ADDON.getAddonInfo("path"))
+PROFILE = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
+os.makedirs(PROFILE, exist_ok=True)
+DATABASE = os.path.join(PROFILE, "streamflix.db")
+
+PORT = 38917
+BASE = "http://127.0.0.1:%d" % PORT
+HOME_CACHE_SECONDS = 1800
+
+
+class BackendError(Exception):
+    pass
+
+
+def api(path, body=None, **params):
+    url = "%s/api/%s?%s" % (BASE, path, urlencode(params))
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(url, data, {"Content-Type": "application/json"})
+    monitor = xbmc.Monitor()
+    deadline = time.time() + 30
+    while True:
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as e:
+            try:
+                message = json.load(e).get("error")
+            except ValueError:
+                message = None
+            raise BackendError(message or str(e))
+        except urllib.error.URLError as e:
+            # Right after Kodi starts the backend is still booting.
+            refused = isinstance(e.reason, ConnectionRefusedError)
+            if not refused or time.time() > deadline or monitor.waitForAbort(0.5):
+                raise BackendError("Backend non raggiungibile: %s" % e.reason)
+        except (OSError, ValueError) as e:
+            raise BackendError(str(e))
+
+
+def home(provider):
+    """Cached, so going back to the home page is instant."""
+    path = os.path.join(PROFILE, "home-%s.json" % quote(provider, safe=""))
+    try:
+        if time.time() - os.path.getmtime(path) < HOME_CACHE_SECONDS:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+    except (OSError, ValueError):
+        pass
+    categories = api("home", provider=provider)
+    if categories:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(categories, f)
+    return categories
+
+
+def playlist_subtitles(master):
+    """Saves the subtitle tracks of an HLS playlist as files: Kodi's HLS player ignores them.
+    inputstream.adaptive lists them, but did not draw them and once went silent after a language switch."""
+    folder = os.path.join(PROFILE, "subtitles")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+
+    def fetch(url):
+        with urllib.request.urlopen(urljoin(master, url), timeout=10) as response:
+            return response.read().decode("utf-8", "replace")
+
+    def save(track):
+        index, attributes = track
+        try:
+            playlist = fetch(attributes["URI"])
+            parts = [fetch(l) for l in playlist.splitlines() if l.strip() and not l.startswith("#")]
+        except (OSError, ValueError) as e:
+            xbmc.log("StreamFlix: subtitle skipped: %s" % e, xbmc.LOGWARNING)
+            return None
+        name = re.sub(r"[^\w -]", " ", attributes.get("NAME", "")).strip() or "Sub"
+        forced = ".forced" if attributes.get("FORCED") == "YES" else ""
+        # Kodi reads the track name, flags and language from the file name.
+        path = os.path.join(folder, "%02d %s%s.%s.vtt" % (index, name, forced, attributes.get("LANGUAGE", "und")))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n\n".join(parts))
+        return path
+
+    try:
+        lines = fetch(master).splitlines()
+    except (OSError, ValueError):
+        return []
+    tracks = [
+        {k: v.strip('"') for k, v in re.findall(r'([A-Z-]+)=("[^"]*"|[^,]*)', line)}
+        for line in lines if line.startswith("#EXT-X-MEDIA:") and "TYPE=SUBTITLES" in line
+    ]
+    with ThreadPoolExecutor(8) as pool:
+        return [p for p in pool.map(save, enumerate((t for t in tracks if "URI" in t), 1)) if p]
+
+
+def image(url):
+    # Through the backend: some hosts need a referer or are blocked by the ISP's DNS.
+    return BASE + "/image?" + urlencode({"url": url}) if url else ""
+
+
+def show_details(provider, show):
+    return api("movie" if show["type"] == "movie" else "tvshow", provider=provider, id=show["id"])
+
+
+def episodes(provider, show, season):
+    return api("episodes", provider=provider, tvId=show["id"], seasonNumber=season)
+
+
+def next_episode(provider, show, seasons, season, number):
+    """(season, episode data) after the given one, or None at the end of the series."""
+    later = sorted(s["number"] for s in seasons if s["number"] > season)
+    for candidate in [season] + later:
+        found = [e for e in episodes(provider, show, candidate) if candidate > season or e["number"] > number]
+        if found:
+            return candidate, min(found, key=lambda e: e["number"])
+    return None
+
+
+def resolve(provider, show, video):
+    """(url, is HLS, subtitle files or urls) for a movie or an episode."""
+    body = {"provider": provider, "itemId": show["id"], "type": show["type"]}
+    if show["type"] == "tv":
+        body.update(seasonNumber=video["season"], episodeId=video["episode_id"], episodeNumber=video["number"])
+    stream = api("stream", body)
+    if not stream["success"]:
+        raise BackendError(stream.get("error") or "Nessun server disponibile")
+    url = urljoin(BASE, stream["manifestUrl"])
+    hls = stream["type"] == "hls"
+    subtitles = [urljoin(BASE, s["url"]) for s in stream["subtitles"]]
+    return url, hls, subtitles + (playlist_subtitles(url) if hls else [])

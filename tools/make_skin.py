@@ -1,0 +1,230 @@
+"""Generates the window XML and its textures from StreamFlix's TV layout (1dp = 2px).
+Run after changing it: python3 tools/make_skin.py  (needs Pillow and rsvg-convert)"""
+import re
+import subprocess
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).parent.parent
+RES = ROOT / "streamflix/app/src/main/res"
+OUT = ROOT / "plugin.video.streamflix/resources/skins/Default"
+ROWS = 24  # Kodi cannot create lists at runtime: this is the most rows a page can show.
+DOTS = 10
+STEPS = 20
+X = 150  # Left edge of the content, right of the sidebar.
+
+
+def textures():
+    media = OUT / "media"
+    media.mkdir(parents=True, exist_ok=True)
+    for name in ("ic_menu_search", "ic_menu_home", "ic_menu_movie", "ic_menu_tv", "ic_favorite_enable",
+                 "ic_favorite_disable", "ic_watched", "ic_favorite_badge"):
+        svg = (RES / "drawable" / (name + ".xml")).read_text()
+        svg = re.sub(r"<group[^>]*>", '<g transform="translate(12 12) scale(0.68) translate(-12 -12)">', svg).replace("</group>", "</g>")
+        svg = svg.replace("<vector", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"').replace("</vector>", "</svg>")
+        svg = svg.replace("android:pathData", "d").replace("#D91A1A1A", "#1A1A1A").replace("?attr/colorAccent", "#FFFFFF")
+        svg = svg.replace("@android:color/white", "#FFFFFF").replace("android:fillColor", "fill")
+        svg = re.sub(r'\s(xmlns:)?android(:\w+)?="[^"]*"', "", svg)
+        subprocess.run(["rsvg-convert", "-w", "96", "-h", "96", "-o", media / (name + ".png")], input=svg.encode(), check=True)
+
+    def shape(name, size, draw):
+        big = Image.new("RGBA", (size[0] * 4, size[1] * 4))
+        draw(ImageDraw.Draw(big), big.width - 1, big.height - 1)
+        big.resize(size, Image.LANCZOS).save(media / name)
+
+    shape("pill.png", (74, 74), lambda d, w, h: d.ellipse((0, 0, w, h), "white"))
+    shape("rounded.png", (24, 24), lambda d, w, h: d.rounded_rectangle((0, 0, w, h), 32, "white"))
+    shape("dot.png", (16, 16), lambda d, w, h: d.ellipse((0, 0, w, h), "white"))
+    shape("border.png", (32, 32), lambda d, w, h: d.rectangle((0, 0, w, h), outline="white", width=24))
+    Image.new("RGBA", (8, 8), "white").save(media / "white.png")
+    for step in range(1, STEPS + 1):
+        bar = Image.new("RGBA", (STEPS * 10, 8), (100, 100, 100, 204))
+        bar.paste((255, 255, 255, 255), (0, 0, step * 10, 8))
+        bar.save(media / ("progress%d.png" % step))
+    fade = Image.new("RGBA", (256, 144))
+    for x in range(256):
+        for y in range(144):
+            # StreamFlix fades from the left; the bottom fade keeps the row titles readable.
+            fade.putpixel((x, y), (0x18, 0x18, 0x18, int(255 * min(1, max(1 - x / 150, 0.15, (y - 80) / 64)))))
+    fade.save(media / "gradient.png")
+
+
+def image(x, y, w, h, texture, extra=""):
+    return ('<control type="image"><left>%s</left><top>%s</top><width>%s</width><height>%s</height>%s%s</control>'
+            % (x, y, w, h, texture if texture.startswith("<") else "<texture>%s</texture>" % texture, extra))
+
+
+def label(x, y, w, h, text, font="font27", color="FFFFFFFF", extra=""):
+    return ('<control type="label"><left>%s</left><top>%s</top><width>%s</width><height>%s</height><font>%s</font>'
+            '<textcolor>%s</textcolor><label>%s</label>%s</control>' % (x, y, w, h, font, color, text, extra))
+
+
+def textbox(x, y, w, h, text, font="font27", color="B3FFFFFF"):
+    return label(x, y, w, h, text, font, color).replace('type="label"', 'type="textbox"')
+
+
+def button(id, x, y, w, text, nav, icon=""):
+    colors = "<textcolor>FFFFFFFF</textcolor><focusedcolor>FF000000</focusedcolor>"
+    return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%s</width><height>74</height>'
+            '<texturefocus border="36" colordiffuse="FFFFFFFF">pill.png</texturefocus>'
+            '<texturenofocus border="36" colordiffuse="FF404040">pill.png</texturenofocus>'
+            '<font>font32</font>%s<align>center</align><aligny>center</aligny><textoffsetx>36</textoffsetx><label>%s</label>%s</control>'
+            % (id, x, y, w, colors, text, nav))
+
+
+def prop(name):
+    return "$INFO[Window.Property(%s)]" % name
+
+
+def item(name):
+    return "$INFO[ListItem.Property(%s)]" % name
+
+
+def has(name):
+    return "<visible>!String.IsEmpty(ListItem.Property(%s))</visible>" % name
+
+
+def card(w, poster_w, poster_h, texts, focused, aspect="scale"):
+    """One poster. The white frame is drawn around it when focused."""
+    parts = [
+        image(8, 8, poster_w, poster_h, "white.png", "<colordiffuse>FF262626</colordiffuse>"),
+        label(20, 8, poster_w - 24, poster_h, "$INFO[ListItem.Label]", "font27", "80FFFFFF",
+              "<align>center</align><aligny>center</aligny><wrapmultiline>true</wrapmultiline>"),
+        image(8, 8, poster_w, poster_h, '<texture background="true">$INFO[ListItem.Art(poster)]</texture>',
+              "<aspectratio>%s</aspectratio><fadetime>200</fadetime>" % aspect),
+        image(20, 20, 48, 48, "ic_favorite_badge.png", has("favorite")),
+        image(poster_w - 52, 20, 48, 48, "ic_watched.png", has("watched")),
+        image(24, poster_h - 20, poster_w - 32, 8, item("progress"), has("progress")),
+    ] + texts
+    if focused:
+        parts.append(image(2, 2, poster_w + 12, poster_h + 12, '<texture border="8">border.png</texture>'))
+    return "".join(parts)
+
+
+def container(kind, id, x, y, w, h, item_w, item_h, draw, nav, extra=""):
+    size = 'width="%d" height="%d"' % (item_w, item_h)
+    return ('<control type="%s" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+            '<scrolltime tween="cubic" easing="out">250</scrolltime><preloaditems>2</preloaditems>%s%s'
+            '<itemlayout %s>%s</itemlayout><focusedlayout %s>%s</focusedlayout></control>'
+            % (kind, id, x, y, w, h, extra, nav, size, draw(False), size, draw(True)))
+
+
+def nav(left=10, right=None, up=None, down=None):
+    return "".join("<on%s>%s</on%s>" % (k, v, k) for k, v in (("left", left), ("right", right), ("up", up), ("down", down)) if v)
+
+
+def poster_card(focused):
+    return card(286, 266, 400, [
+        label(8, 418, 266, 32, "$INFO[ListItem.Label2]", "font25_title", "99FFFFFF"),
+        label(8, 450, 266, 72, "$INFO[ListItem.Label]", "font27", extra="<wrapmultiline>true</wrapmultiline>"),
+    ], focused)
+
+
+def episode_card(focused):
+    return card(660, 640, 360, [
+        label(8, 384, 640, 36, "$INFO[ListItem.Label2]", "font27", "B3FFFFFF", "<align>center</align>"),
+        label(8, 422, 640, 44, "$INFO[ListItem.Label]", "font32", extra="<align>center</align>"),
+        textbox(20, 476, 620, 160, item("plot"), "font25_title"),
+    ], focused)
+
+
+def provider_card(focused):
+    return card(286, 266, 200, [
+        label(8, 218, 266, 40, "$INFO[ListItem.Label]", "font27", extra="<align>center</align>"),
+        label(8, 254, 266, 32, "$INFO[ListItem.Label2]", "font20_title", "99FFFFFF", "<align>center</align>"),
+    ], focused, "keep").replace("$INFO[ListItem.Label]</label><align>center</align><aligny>", "</label><align>center</align><aligny>")
+
+
+def sidebar_item(focused):
+    back = ('<control type="image"><width>88</width><height>88</height><texture border="8" colordiffuse="%s">rounded.png</texture>%s</control>')
+    icon = lambda color, visible: image(22, 22, 44, 44, "$INFO[ListItem.Icon]", "<aspectratio>keep</aspectratio><colordiffuse>%s</colordiffuse>%s" % (color, visible))
+    logo = image(12, 12, 64, 64, item("logo"), "<aspectratio>keep</aspectratio>")
+    if not focused:
+        return back % ("FF303030", "<visible>ListItem.IsSelected</visible>") + icon("FFFFFFFF", "") + logo
+    here = "<visible>Control.HasFocus(10)</visible>"
+    away = "<visible>!Control.HasFocus(10)</visible>"
+    return (back % ("FFFFFFFF", here) + back % ("FF303030", "<visible>!Control.HasFocus(10) + ListItem.IsSelected</visible>")
+            + icon("FF000000", here) + icon("FFFFFFFF", away) + logo
+            + '<control type="group"><visible>Control.HasFocus(10)</visible>'
+            + image(100, 14, 280, 60, '<texture border="8" colordiffuse="F0303030">rounded.png</texture>')
+            + label(120, 14, 250, 60, "$INFO[ListItem.Label]", "font27", extra="<aligny>center</aligny>") + "</control>")
+
+
+def view(name, body):
+    return '<control type="group"><visible>String.IsEqual(Window.Property(view),%s)</visible><animation effect="fade" time="200">Visible</animation>%s</control>' % (name, body)
+
+
+def page():
+    """Hero or details on top, then the rows, scrolling together."""
+    first = 2000
+    dots = "".join(
+        image(1700 - 36 * (DOTS - i), 640, 16, 16, "dot.png",
+              "<colordiffuse>%s</colordiffuse><visible>Integer.IsGreater(Window.Property(hero.count),%d) + %sString.IsEqual(Window.Property(hero.index),%d)</visible>"
+              % (color, i, no, i))
+        for i in range(DOTS) for color, no in (("FFFFFFFF", ""), ("FF606060", "!")))
+    is_home = "String.IsEqual(Window.Property(view),home) + !String.IsEmpty(Window.Property(hero.count))"
+    is_detail = "String.IsEqual(Window.Property(view),detail)"
+    hero = ('<control type="group" id="200"><width>1920</width><height>800</height><visible>%s</visible>' % is_home
+            + label(X, 150, 1100, 90, prop("hero.title"), "font60")
+            + label(X, 262, 1100, 40, prop("hero.meta"), "font27", "B3FFFFFF")
+            + textbox(X, 350, 780, 190, prop("hero.plot"))
+            + button(201, X, 604, 270, "Guarda ora", nav(down=first)) + dots + "</control>")
+    detail = ('<control type="group" id="300"><width>1920</width><height>800</height><visible>%s</visible>' % is_detail
+              + image(X, 90, 400, 600, '<texture background="true">%s</texture>' % prop("detail.poster"), "<aspectratio>scale</aspectratio>")
+              + label(630, 90, 1220, 90, prop("detail.title"), "font60", extra="<scroll>true</scroll>")
+              + label(630, 196, 1220, 40, prop("detail.meta"), "font27", "FFFFFFFF")
+              + label(630, 238, 1220, 40, prop("detail.genres"), "font27", "B3FFFFFF")
+              + textbox(630, 310, 1100, 230, prop("detail.plot"))
+              + button(301, 630, 604, 400, prop("detail.watch"), nav(right=302, down=first))
+              + button(302, 1050, 604, 420, prop("detail.favorite"), nav(left=301, down=first))
+              + image(630, 690, 400, 8, prop("detail.progress"), "<visible>!String.IsEmpty(Window.Property(detail.progress))</visible>")
+              + "</control>")
+    rows = ""
+    for i in range(ROWS):
+        id = first + i
+        visible = "<visible>!String.IsEmpty(Window.Property(row.%d))</visible>" % i
+        up = id - 1 if i else 201
+        extra_up = "" if i else "<onup condition=\"%s\">301</onup><onup condition=\"%s\">201</onup>" % (is_detail, is_home)
+        rows += ('<control type="group" id="%d"><width>1920</width><height>590</height>%s' % (3000 + i, visible)
+                 + label(X, 0, 1700, 48, prop("row.%d" % i), "font40_title")
+                 + container("list", id, X - 8, 60, 1770, 530, 286, 530, poster_card,
+                             nav(up=up if i else None, down=id + 1) + extra_up, "<orientation>horizontal</orientation>" + visible)
+                 + "</control>")
+    return ('<control type="grouplist" id="100"><left>0</left><top>0</top><width>1920</width><height>1080</height>'
+            '<orientation>vertical</orientation><itemgap>0</itemgap><scrolltime tween="cubic" easing="out">300</scrolltime>'
+            '<visible>String.IsEqual(Window.Property(view),home) | %s</visible>%s</control>' % (is_detail, hero + detail
+            + '<control type="group"><width>1920</width><height>70</height><visible>String.IsEqual(Window.Property(view),home) + String.IsEmpty(Window.Property(hero.count))</visible></control>'
+            + rows))
+
+
+def window():
+    heading = label(X, 50, 1700, 60, prop("title"), "font45_title")
+    body = [
+        image(0, 0, 1920, 1080, "white.png", "<colordiffuse>FF181818</colordiffuse>"),
+        '<control type="group"><visible>String.IsEqual(Window.Property(view),home) | String.IsEqual(Window.Property(view),detail) | String.IsEqual(Window.Property(view),season)</visible>'
+        + image(0, 0, 1920, 1080, '<texture background="true">%s</texture>' % prop("background"), "<aspectratio>scale</aspectratio><fadetime>400</fadetime>")
+        + image(0, 0, 1920, 1080, "gradient.png") + "</control>",
+        page(),
+        view("grid", heading + container("panel", 400, X - 8, 130, 1730, 950, 286, 530, poster_card, nav(), "<orientation>vertical</orientation>")),
+        view("providers", heading + container("panel", 600, X - 8, 130, 1730, 950, 286, 300, provider_card, nav(), "<orientation>vertical</orientation>")),
+        view("season", heading + container("fixedlist", 500, X - 8, 220, 1770, 700, 660, 700, episode_card, nav(),
+                                           "<orientation>horizontal</orientation><focusposition>0</focusposition>")),
+        label(X, 480, 1620, 60, prop("empty"), "font32", "B3FFFFFF", "<align>center</align>"),
+        # Drawn last, so the names shown next to the icons stay on top.
+        '<control type="group">' + container("list", 10, 20, 250, 400, 576, 400, 96, sidebar_item, nav(left=None, right=99)) + "</control>",
+        '<control type="button" id="99"><left>-10</left><width>1</width><height>1</height><label></label><texturefocus/><texturenofocus/></control>',
+        '<control type="group"><visible>!String.IsEmpty(Window.Property(busy))</visible><animation effect="fade" delay="300" time="200">Visible</animation>'
+        + image(870, 450, 180, 180, '<texture border="8" colordiffuse="C0000000">rounded.png</texture>')
+        + "".join(image(918 + 34 * i, 532, 16, 16, "dot.png",
+                        '<animation effect="fade" start="20" end="100" time="450" delay="%d" pulse="true" condition="true">Conditional</animation>' % (150 * i))
+                  for i in range(3)) + "</control>",
+    ]
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Generated by tools/make_skin.py -->\n<window><defaultcontrol always="false">10</defaultcontrol><coordinates><left>0</left><top>0</top></coordinates><controls>\n%s\n</controls></window>\n' % "\n".join(body)
+    target = OUT / "1080i"
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "streamflix.xml").write_text(xml)
+
+
+textures()
+window()

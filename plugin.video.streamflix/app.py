@@ -1,0 +1,616 @@
+"""StreamFlix's TV interface as a Kodi window."""
+import json
+import threading
+import traceback
+
+import xbmc
+import xbmcgui
+
+import backend
+from store import Store, episode, movie
+
+SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TO_CONTENT = 10, 201, 301, 302, 99
+GRID, EPISODES, PROVIDERS, FIRST_ROW, ROWS = 400, 500, 600, 2000, 24
+PLAYING = "streamflix.playing"  # Kodi home window property, read by service.py.
+RUNNING = "streamflix.running"
+RESUME_FROM = 20  # Seconds. StreamFlix ignores anything shorter too.
+HERO_SECONDS = 8
+
+SECTIONS = [
+    ("provider", "Cambia provider", ""),
+    ("search", "Cerca", "ic_menu_search.png"),
+    ("home", "Home", "ic_menu_home.png"),
+    ("movies", "Film", "ic_menu_movie.png"),
+    ("tvshows", "Serie TV", "ic_menu_tv.png"),
+    ("favorites", "Preferiti", "ic_favorite_enable.png"),
+]
+
+
+def meta(show):
+    parts = ["Film" if show["type"] == "movie" else "Serie TV", (show.get("released") or "")[:4]]
+    if show.get("runtime"):
+        parts.append("%d min" % show["runtime"])
+    if show.get("rating"):
+        parts.append("%.1f/10" % show["rating"])
+    return "     ".join(p for p in parts if p)
+
+
+def episode_info(video):
+    title = video["title"] or ""
+    if title in ("", str(video["number"])):
+        title = "Episodio %d" % video["number"]
+    return "S%d E%d  %s" % (video["season"], video["number"], title)
+
+
+def bar(fraction):
+    return "progress%d.png" % min(20, max(1, round(fraction * 20))) if fraction else ""
+
+
+def progress(video):
+    return bar(video["position"] / video["duration"]) if video and video["position"] and video["duration"] else ""
+
+
+class Card:
+    """Something selectable: a show, a season, or a playable video when `video` is set."""
+
+    def __init__(self, show, label, label2="", video=None, season=None, poster=None, plot="", resume=False):
+        self.show, self.label, self.label2, self.video, self.season = show, label, label2, video, season
+        self.poster, self.plot, self.resume = poster or show.get("poster") or show.get("banner"), plot, resume
+
+    @classmethod
+    def of(cls, show):
+        return cls(show, show["title"], (show.get("released") or "")[:4])
+
+
+class App(xbmcgui.WindowXML):
+    def start(self):
+        self.lock = threading.RLock()
+        self.closed = threading.Event()
+        self.store = Store(backend.DATABASE)
+        self.provider = self.store.pref("provider")
+        self.providers = []
+        self.player = xbmc.Player()
+        self.pages = []  # The back stack. Each page is a dict with at least "view".
+        self.cards = {}  # Cards shown by each list, by control id.
+        self.hero = 0
+        self.token = None
+        self.ready = False
+        self.doModal()
+        self.closed.set()
+
+    # Kodi callbacks
+
+    def onInit(self):
+        with self.lock:
+            if self.ready:  # Kodi calls this again when the video closes.
+                self.restore()
+                return
+            self.ready = True
+            self.fill_sidebar()
+            threading.Thread(target=self.rotate_hero, daemon=True).start()
+            self.load(lambda: backend.api("providers"), self.on_providers)
+
+    def onFocus(self, id):
+        if id == TO_CONTENT:
+            self.focus_content()
+
+    def onAction(self, action):
+        with self.lock:
+            id = action.getId()
+            if id in (xbmcgui.ACTION_NAV_BACK, xbmcgui.ACTION_PREVIOUS_MENU):
+                self.back()
+            elif id == xbmcgui.ACTION_CONTEXT_MENU:
+                self.options()
+            elif self.getFocusId() == HERO_BUTTON and id == xbmcgui.ACTION_MOVE_RIGHT:
+                self.show_hero(self.hero + 1)
+            elif self.getFocusId() == GRID:
+                self.load_more()
+
+    def onClick(self, id):
+        with self.lock:
+            if id == SIDEBAR:
+                self.open_section(SECTIONS[self.getControl(id).getSelectedPosition()][0])
+            elif id == HERO_BUTTON:
+                self.open(Card.of(self.page["hero"][self.hero]))
+            elif id == WATCH_BUTTON:
+                self.play(self.page["watch"])
+            elif id == FAVORITE_BUTTON:
+                self.store.toggle_favorite(self.provider, self.page["show"])
+                self.draw_detail()
+            elif id == PROVIDERS:
+                self.choose_provider(self.providers[self.getControl(id).getSelectedPosition()])
+            else:
+                card = self.selected(id)
+                if card:
+                    self.open(card)
+
+    # Loading
+
+    def load(self, work, done):
+        """Runs `work` in the background, then `done` with its result, unless the user moved on."""
+        self.token = token = object()
+        self.setProperty("busy", "1")
+
+        def run():
+            result = error = None
+            try:
+                result = work()
+            except backend.BackendError as e:
+                error = str(e)
+            except Exception:
+                xbmc.log("StreamFlix: " + traceback.format_exc(), xbmc.LOGERROR)
+                error = "Errore imprevisto"
+            with self.lock:
+                if token is not self.token or self.closed.is_set():
+                    return
+                self.setProperty("busy", "")
+                if error is None:
+                    done(result)
+                else:
+                    self.notify(error)
+                    if not self.pages:
+                        self.focus(SIDEBAR)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def notify(self, message):
+        xbmc.log("StreamFlix: %s" % message, xbmc.LOGERROR)
+        xbmcgui.Dialog().notification("StreamFlix", message, xbmcgui.NOTIFICATION_ERROR)
+
+    # Navigation
+
+    @property
+    def page(self):
+        return self.pages[-1] if self.pages else {"view": ""}
+
+    def push(self, page, reset=False):
+        self.remember_focus()
+        self.pages = [page] if reset else self.pages + [page]
+        self.draw()
+
+    def back(self):
+        if self.getProperty("busy"):
+            self.token = None
+            self.setProperty("busy", "")
+        elif len(self.pages) > 1:
+            self.pages.pop()
+            self.draw()
+        elif self.getFocusId() != SIDEBAR:
+            self.focus(SIDEBAR)
+        else:
+            self.close()
+
+    def open_section(self, section):
+        if section == "provider":
+            self.push({"view": "providers", "section": section})
+        elif not self.provider:
+            self.notify("Scegli prima un provider")
+        elif section == "home":
+            self.load(lambda: backend.home(self.provider), self.on_home)
+        elif section == "favorites":
+            self.push({"view": "grid", "section": section, "title": "Preferiti", "favorites": True}, reset=True)
+        elif section == "search":
+            query = xbmcgui.Dialog().input("Cerca")
+            if query:
+                self.load(lambda: backend.api("search", provider=self.provider, q=query),
+                          lambda shows: self.push({"view": "grid", "section": section, "shows": shows,
+                                                   "title": "Risultati per “%s”" % query}, reset=True))
+        else:
+            title = dict((s[0], s[1]) for s in SECTIONS)[section]
+            self.load(lambda: backend.api(section, provider=self.provider, page=1),
+                      lambda shows: self.push({"view": "grid", "section": section, "shows": shows, "title": title,
+                                               "more": section, "number": 1}, reset=True))
+
+    def on_providers(self, providers):
+        language = xbmc.getLanguage(xbmc.ISO_639_1)
+        self.providers = sorted(providers, key=lambda p: (p["language"] != language, p["language"]))
+        self.fill_sidebar()
+        if any(p["name"] == self.provider for p in providers):
+            self.open_section("home")
+        else:
+            self.provider = None
+            self.open_section("provider")
+
+    def choose_provider(self, provider):
+        self.provider = provider["name"]
+        self.store.set_pref("provider", self.provider)
+        self.fill_sidebar()
+        self.open_section("home")
+
+    def on_home(self, categories):
+        hero = next((c["items"] for c in categories if not c["name"]), [])[:10]
+        rows = [(c["name"], [Card.of(s) for s in c["items"]]) for c in categories if c["name"]]
+        self.push({"view": "home", "section": "home", "hero": hero, "rows": rows}, reset=True)
+
+    def open(self, card):
+        show = card.show
+        if card.video:
+            self.play(card)
+        elif card.season is not None:
+            self.load(lambda: backend.episodes(self.provider, show, card.season),
+                      lambda episodes: self.push({"view": "season", "show": show, "season": card.season, "episodes": episodes}))
+        else:
+            self.load(lambda: self.details(show), self.push)
+
+    def details(self, show):
+        details = backend.show_details(self.provider, show)
+        # Lists sometimes know more than the details page.
+        details = dict(show, **{k: v for k, v in details.items() if v})
+        return {"view": "detail", "show": details, "watch": self.next_to_watch(details)}
+
+    def next_to_watch(self, show):
+        """The card behind the "watch" button: what was left halfway, or the first episode still to see."""
+        known = self.store.videos(self.provider, show)
+        if show["type"] == "movie":
+            return Card(show, show["title"], video=movie(show), resume=True)
+        started = [v for v in known.values() if v["engaged_at"]]
+        if started:
+            return Card(show, show["title"], video=max(started, key=lambda v: v["engaged_at"]), resume=True)
+        seasons = show.get("seasons") or []
+        watched = [key for key, v in known.items() if v["watched_at"]]
+        found = backend.next_episode(self.provider, show, seasons, *max(watched)) if watched else None
+        if not found and seasons:
+            first = min((s["number"] for s in seasons), key=lambda n: (n == 0, n))  # Season 0 holds the specials.
+            listed = backend.episodes(self.provider, show, first)
+            found = (first, min(listed, key=lambda e: e["number"])) if listed else None
+        return Card(show, show["title"], video=episode(*found), resume=True) if found else None
+
+    # Drawing
+
+    def draw(self):
+        page = self.page
+        view = page["view"]
+        self.setProperty("empty", "")
+        self.setProperty("title", page.get("title", ""))
+        for index, (section, _, _) in enumerate(SECTIONS):
+            self.getControl(SIDEBAR).getListItem(index).select(section == self.pages[0].get("section"))
+        if view == "home":
+            self.draw_home()
+        elif view == "detail":
+            self.draw_detail()
+        elif view == "season":
+            self.draw_season()
+        elif view == "grid":
+            self.draw_grid()
+        elif view == "providers":
+            self.draw_providers()
+        self.setProperty("view", view)
+        self.focus_content()
+
+    def restore(self):
+        """After a video: the marks and the progress bars may have changed."""
+        page = self.page
+        if page["view"] == "detail":
+            self.remember_focus()
+            self.load(lambda: self.next_to_watch(page["show"]), lambda watch: (page.update(watch=watch), self.draw()))
+        elif page["view"]:
+            self.remember_focus()
+            self.draw()
+
+    def draw_home(self):
+        page = self.page
+        watching = []
+        for show, video in self.store.continue_watching(self.provider):
+            if show["type"] == "movie":
+                watching.append(Card(show, show["title"], "Film", video=video, resume=True))
+            else:
+                watching.append(Card(show, episode_info(video), show["title"], video=video, resume=True))
+        self.setProperty("hero.count", str(len(page["hero"]) or ""))
+        self.setProperty("background", "")
+        if page["hero"]:
+            self.show_hero(self.hero)
+        self.fill_rows(([("Continua a guardare", watching)] if watching else []) + page["rows"])
+
+    def show_hero(self, index):
+        self.hero = index % len(self.page["hero"])
+        show = self.page["hero"][self.hero]
+        self.setProperty("hero.index", str(self.hero))
+        self.setProperty("hero.title", show["title"])
+        self.setProperty("hero.meta", meta(show))
+        self.setProperty("hero.plot", show.get("overview") or "")
+        self.setProperty("background", backend.image(show.get("banner") or show.get("poster")))
+
+    def rotate_hero(self):
+        while not self.closed.wait(HERO_SECONDS):
+            with self.lock:
+                if self.page["view"] == "home" and len(self.page["hero"]) > 1 and not self.player.isPlaying():
+                    self.show_hero(self.hero + 1)
+
+    def draw_detail(self):
+        page = self.page
+        show, watch = page["show"], page["watch"]
+        favorites, _, _ = self.store.badges(self.provider)
+        known = self.store.videos(self.provider, show)
+        self.setProperty("background", backend.image(show.get("banner") or show.get("poster")))
+        self.setProperty("detail.poster", backend.image(show.get("poster") or show.get("banner")))
+        self.setProperty("detail.title", show["title"])
+        self.setProperty("detail.meta", meta(show))
+        self.setProperty("detail.genres", ", ".join(g["name"] for g in show.get("genres") or []))
+        self.setProperty("detail.plot", show.get("overview") or "")
+        self.setProperty("detail.favorite", "Rimuovi dai preferiti" if (show["type"], show["id"]) in favorites else "Aggiungi ai preferiti")
+        video = known.get((watch.video["season"], watch.video["number"])) if watch else None
+        self.setProperty("detail.progress", progress(video))
+        text = "Riprendi" if progress(video) else "Guarda"
+        if not watch:
+            text = "Nessun episodio"
+        elif show["type"] == "tv":
+            text += " S%d E%d" % (watch.video["season"], watch.video["number"])
+        elif text == "Guarda":
+            text = "Guarda ora"
+        self.setProperty("detail.watch", text)
+        self.getControl(WATCH_BUTTON).setEnabled(watch is not None)
+        rows = []
+        if show.get("seasons"):
+            rows.append(("Stagioni", [
+                Card(show, s.get("title") or "Stagione %d" % s["number"], season=s["number"]) for s in show["seasons"]]))
+        if show.get("recommendations"):
+            rows.append(("Ti potrebbe piacere", [Card.of(s) for s in show["recommendations"]]))
+        self.fill_rows(rows)
+
+    def draw_season(self):
+        page = self.page
+        show, season = page["show"], page["season"]
+        self.setProperty("title", "%s  •  Stagione %d" % (show["title"], season))
+        self.fill(EPISODES, [
+            Card(show, episode_info(episode(season, e)).split("  ", 1)[1], "Episodio %d" % e["number"],
+                 video=episode(season, e), poster=e.get("poster") or show.get("banner"), plot=e.get("overview") or "", resume=True)
+            for e in page["episodes"]])
+        if not page["episodes"]:
+            self.setProperty("empty", "Nessun episodio disponibile")
+
+    def draw_grid(self):
+        page = self.page
+        shows = self.store.favorites(self.provider) if page.get("favorites") else page["shows"]
+        self.fill(GRID, [Card.of(s) for s in shows])
+        if not shows:
+            self.setProperty("empty", "Non hai ancora preferiti" if page.get("favorites") else "Nessun risultato")
+
+    def load_more(self):
+        page = self.page
+        grid = self.getControl(GRID)
+        if not page.get("more") or page.get("loading") or grid.getSelectedPosition() < grid.size() - 18:
+            return
+        page["loading"] = True
+
+        def run():
+            try:
+                shows = backend.api(page["more"], provider=self.provider, page=page["number"] + 1)
+            except backend.BackendError as e:
+                xbmc.log("StreamFlix: %s" % e, xbmc.LOGWARNING)
+                shows = []
+            with self.lock:
+                seen = {(s["type"], s["id"]) for s in page["shows"]}
+                new = [s for s in shows if (s["type"], s["id"]) not in seen]
+                page["number"] += 1
+                page["loading"] = False
+                if not new:  # Some providers repeat the last page forever.
+                    page["more"] = None
+                    return
+                page["shows"] += new
+                if self.page is page and not self.closed.is_set():
+                    cards = [Card.of(s) for s in new]
+                    self.cards[GRID] += cards
+                    grid.addItems(self.items(cards))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def draw_providers(self):
+        self.setProperty("title", "Scegli un provider")
+        items = []
+        for p in self.providers:
+            item = xbmcgui.ListItem(p["name"], p["language"], offscreen=True)
+            item.setArt({"poster": p["logo"]})
+            items.append(item)
+        control = self.getControl(PROVIDERS)
+        control.reset()
+        control.addItems(items)
+        names = [p["name"] for p in self.providers]
+        if self.provider in names:
+            self.page.setdefault("focus", (PROVIDERS, names.index(self.provider), {}))
+
+    def fill_sidebar(self):
+        control = self.getControl(SIDEBAR)
+        position = max(control.getSelectedPosition(), 0) if control.size() else 2
+        logo = next((p["logo"] for p in self.providers if p["name"] == self.provider), "")
+        items = []
+        for section, label, icon in SECTIONS:
+            item = xbmcgui.ListItem(label, offscreen=True)
+            if section == "provider":
+                label = self.provider or label
+                item.setLabel(label)
+                item.setProperty("logo", logo or backend.ADDON.getAddonInfo("icon"))
+            else:
+                item.setArt({"icon": icon})
+            items.append(item)
+        control.reset()
+        control.addItems(items)
+        control.selectItem(position)
+
+    def fill_rows(self, rows):
+        rows = [r for r in rows if r[1]][:ROWS]
+        for i in range(ROWS):
+            title, cards = rows[i] if i < len(rows) else ("", [])
+            self.setProperty("row.%d" % i, title)
+            self.fill(FIRST_ROW + i, cards)
+
+    def fill(self, id, cards):
+        if not cards and not self.cards.get(id):
+            return
+        self.cards[id] = cards
+        control = self.getControl(id)
+        control.reset()
+        control.addItems(self.items(cards))
+
+    def items(self, cards):
+        favorites, watched, positions = self.store.badges(self.provider)
+        known = {}
+        items = []
+        for card in cards:
+            show = card.show
+            item = xbmcgui.ListItem(card.label, card.label2, offscreen=True)
+            item.setArt({"poster": backend.image(card.poster)})
+            item.setProperty("plot", card.plot)
+            if card.video:
+                key = (show["type"], show["id"])
+                if key not in known:
+                    known[key] = self.store.videos(self.provider, show)
+                state = known[key].get((card.video["season"], card.video["number"]))
+                item.setProperty("progress", progress(state))
+                item.setProperty("watched", "1" if state and state["watched_at"] else "")
+            elif card.season is None:
+                item.setProperty("favorite", "1" if (show["type"], show["id"]) in favorites else "")
+                if show["type"] == "movie":
+                    item.setProperty("watched", "1" if show["id"] in watched else "")
+                    item.setProperty("progress", bar(positions.get(show["id"])))
+            items.append(item)
+        return items
+
+    # Focus
+
+    def focus(self, id):
+        # A control that just became visible can only take the focus after Kodi draws a frame.
+        for _ in range(20):
+            self.setFocusId(id)
+            if self.getFocusId() == id or self.closed.wait(0.03):
+                return
+
+    def remember_focus(self):
+        if self.pages and self.getFocusId() not in (SIDEBAR, TO_CONTENT):
+            positions = {id: self.getControl(id).getSelectedPosition() for id, cards in self.cards.items() if cards}
+            id = self.getFocusId()
+            self.page["focus"] = (id, self.getControl(id).getSelectedPosition() if id in positions or id == PROVIDERS else 0, positions)
+
+    def focus_content(self):
+        with self.lock:
+            page = self.page
+            view = page["view"]
+            id, position, positions = page.get("focus", (0, 0, {}))
+            for other, selected in positions.items():
+                if self.cards.get(other) and selected > 0:
+                    self.getControl(other).selectItem(min(selected, len(self.cards[other]) - 1))
+            if id in self.cards and not self.cards[id]:
+                id = 0
+            if not id:
+                rows = FIRST_ROW if self.cards.get(FIRST_ROW) else SIDEBAR
+                id = {
+                    "home": HERO_BUTTON if page.get("hero") else rows,
+                    "detail": WATCH_BUTTON if page.get("watch") else FAVORITE_BUTTON,
+                    "season": EPISODES if self.cards.get(EPISODES) else SIDEBAR,
+                    "grid": GRID if self.cards.get(GRID) else SIDEBAR,
+                    "providers": PROVIDERS if self.providers else SIDEBAR,
+                }.get(view, SIDEBAR)
+                if view == "season":
+                    position = self.first_unwatched()
+            if position > 0 and id >= GRID:
+                self.getControl(id).selectItem(position)
+            self.focus(id)
+
+    def first_unwatched(self):
+        known = self.store.videos(self.provider, self.page["show"])
+        for index, card in enumerate(self.cards.get(EPISODES, [])):
+            state = known.get((card.video["season"], card.video["number"]))
+            if not state or not state["watched_at"]:
+                return index
+        return 0
+
+    def selected(self, id):
+        cards = self.cards.get(id)
+        position = self.getControl(id).getSelectedPosition() if cards else -1
+        return cards[position] if cards and 0 <= position < len(cards) else None
+
+    # Options, like StreamFlix's long press
+
+    def options(self):
+        id = self.getFocusId()
+        page = self.page
+        card = self.selected(id)
+        if id == HERO_BUTTON:
+            card = Card.of(page["hero"][self.hero])
+        elif page["view"] == "detail" and id in (WATCH_BUTTON, FAVORITE_BUTTON):
+            card = Card.of(page["show"])
+        if not card or card.season is not None:
+            return
+        show, provider = card.show, self.provider
+        known = self.store.videos(provider, show)
+        is_movie = show["type"] == "movie"
+        video = movie(show) if is_movie else card.video
+        state = known.get((video["season"], video["number"])) if video else None
+        watched = bool(state and state["watched_at"])
+        choices = []
+        if card.video and page["view"] == "home":
+            choices.append(("Vai al film" if is_movie else "Vai alla serie TV", lambda: self.open(Card.of(show))))
+        if is_movie or not video:
+            favorite = (show["type"], show["id"]) in self.store.badges(provider)[0]
+            choices.append(("Rimuovi dai preferiti" if favorite else "Aggiungi ai preferiti",
+                            lambda: self.change(lambda: self.store.toggle_favorite(provider, show))))
+        if video:
+            choices.append(("Segna come non visto" if watched else "Segna come visto",
+                            lambda: self.change(lambda: self.store.mark(provider, show, [video], not watched))))
+        if video and not is_movie:
+            choices.append(("Segna come non visto fino a qui" if watched else "Segna come visto fino a qui",
+                            lambda: self.change(lambda: self.mark_until(show, video, not watched))))
+        if any(v["engaged_at"] for v in known.values()):
+            choices.append(("Rimuovi da Continua a guardare", lambda: self.change(lambda: self.store.forget(provider, show))))
+        picked = xbmcgui.Dialog().contextmenu([c[0] for c in choices])
+        if picked >= 0:
+            choices[picked][1]()
+
+    def mark_until(self, show, video, watched):
+        """Every episode up to this one, earlier seasons included."""
+        seasons = show.get("seasons") or backend.show_details(self.provider, show)["seasons"]
+        numbers = sorted({s["number"] for s in seasons if 0 < s["number"] < video["season"]} | {video["season"]})
+        videos = [episode(n, e) for n in numbers for e in backend.episodes(self.provider, show, n)]
+        self.store.mark(self.provider, show, [
+            v for v in videos if (v["season"], v["number"]) <= (video["season"], video["number"])], watched)
+
+    def change(self, work):
+        self.load(work, lambda _: self.restore())
+
+    # Playback
+
+    def play(self, card):
+        show, video = card.show, card.video
+        self.load(lambda: backend.resolve(self.provider, show, video), lambda stream: self.start_video(show, video, *stream))
+
+    def start_video(self, show, video, url, hls, subtitles):
+        state = self.store.videos(self.provider, show).get((video["season"], video["number"]))
+        item = xbmcgui.ListItem(show["title"], path=url, offscreen=True)
+        item.setArt({"poster": backend.image(show.get("poster")), "thumb": backend.image(show.get("poster")),
+                     "fanart": backend.image(show.get("banner"))})
+        tag = item.getVideoInfoTag()
+        if show["type"] == "movie":
+            tag.setMediaType("movie")
+            tag.setTitle(show["title"])
+        else:
+            tag.setMediaType("episode")
+            tag.setTitle(episode_info(video).split("  ", 1)[1])
+            tag.setTvShowTitle(show["title"])
+            tag.setSeason(video["season"])
+            tag.setEpisode(video["number"])
+        if hls:
+            item.setMimeType("application/vnd.apple.mpegurl")
+            item.setContentLookup(False)
+        if state and state["position"] > RESUME_FROM:
+            item.setProperty("StartOffset", str(state["position"]))
+        item.setSubtitles(subtitles)
+        keep = ("type", "id", "title", "poster", "banner")
+        xbmcgui.Window(10000).setProperty(PLAYING, json.dumps({
+            "url": url, "provider": self.provider, "show": {k: show.get(k) for k in keep},
+            "video": {k: video[k] for k in ("season", "number", "episode_id", "title")}}))
+        self.remember_focus()
+        self.player.play(url, item)
+
+
+def main():
+    home = xbmcgui.Window(10000)
+    if home.getProperty(RUNNING):
+        return
+    home.setProperty(RUNNING, "1")
+    try:
+        App("streamflix.xml", backend.PATH, "Default", "1080i").start()
+    finally:
+        home.clearProperty(RUNNING)
+
+
+if __name__ == "__main__":
+    main()

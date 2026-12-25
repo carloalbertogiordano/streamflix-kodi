@@ -1,0 +1,53 @@
+"""Run: python3 tests/test_backend.py"""
+import io
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import MagicMock
+
+sys.dont_write_bytecode = True
+for name in ("xbmc", "xbmcaddon", "xbmcgui", "xbmcvfs"):
+    sys.modules[name] = MagicMock()
+sys.modules["xbmcvfs"].translatePath.return_value = tempfile.mkdtemp()
+sys.path.insert(0, str(Path(__file__).parent.parent / "plugin.video.streamflix"))
+import backend
+
+PLAYLISTS = {
+    "/manifest.m3u8?token=x": '#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,NAME="Italian, CC",FORCED=YES,LANGUAGE="ita",URI="/sub?a=1,2"\n'
+                              '#EXT-X-MEDIA:TYPE=SUBTITLES,NAME="Broken",LANGUAGE="eng",URI="/missing"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n/v',
+    "/sub?a=1,2": "#EXTM3U\n#EXTINF:9,\n/seg?1\n#EXT-X-ENDLIST", "/seg?1": "WEBVTT\n\n00:01.000 --> 00:02.000\nCiao",
+}
+
+
+def urlopen(url, timeout):
+    path = url[len(backend.BASE):]
+    if path not in PLAYLISTS:
+        raise OSError("404")
+    return io.BytesIO(PLAYLISTS[path].encode())
+
+
+backend.urllib.request.urlopen = urlopen
+SHOW = {"type": "tv", "id": "s"}
+SEASONS = {1: [2, 1], 2: [], 3: [5, 4]}
+calls = []
+
+
+def api(path, body=None, **params):
+    calls.append((path, body or params))
+    if path == "episodes":
+        return [{"id": "e%d" % n, "number": n} for n in SEASONS[params["seasonNumber"]]]
+    return {"success": True, "manifestUrl": "/manifest.m3u8?token=x", "type": "hls", "subtitles": [{"url": "/segment?a"}]}
+
+
+backend.api = api
+after = lambda season, number: backend.next_episode("P", SHOW, [{"number": n} for n in SEASONS], season, number)
+assert after(1, 1)[1]["id"] == "e2"
+assert after(1, 2) == (3, {"id": "e4", "number": 4}), "must skip the empty season"
+assert after(3, 5) is None
+
+url, hls, subtitles = backend.resolve("P", SHOW, {"season": 1, "number": 2, "episode_id": "e2"})
+assert calls[-1][1] == {"provider": "P", "itemId": "s", "type": "tv", "seasonNumber": 1, "episodeId": "e2", "episodeNumber": 2}
+assert url == backend.BASE + "/manifest.m3u8?token=x" and hls
+assert [Path(s).name for s in subtitles] == ["segment?a", "01 Italian  CC.forced.ita.vtt"], subtitles
+assert "Ciao" in Path(subtitles[1]).read_text()
+print("ok")
