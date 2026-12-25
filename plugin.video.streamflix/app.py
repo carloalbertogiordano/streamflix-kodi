@@ -3,6 +3,7 @@ import threading
 import traceback
 
 import xbmc
+import xbmcaddon
 import xbmcgui
 
 import backend
@@ -49,9 +50,9 @@ def progress(video):
 class Card:
     """Something selectable: a show, a season, or a playable video when `video` is set."""
 
-    def __init__(self, show, label, label2="", video=None, season=None, poster=None, plot="", resume=False):
+    def __init__(self, show, label, label2="", video=None, season=None, poster=None, plot="", recent=False):
         self.show, self.label, self.label2, self.video, self.season = show, label, label2, video, season
-        self.poster, self.plot, self.resume = poster or show.get("poster") or show.get("banner"), plot, resume
+        self.poster, self.plot, self.recent = poster or show.get("poster") or show.get("banner"), plot, recent
 
     @classmethod
     def of(cls, show):
@@ -251,10 +252,10 @@ class App(xbmcgui.WindowXML):
         """The card behind the "watch" button: what was left halfway, or the first episode still to see."""
         known = self.store.videos(self.provider, show)
         if show["type"] == "movie":
-            return Card(show, show["title"], video=movie(show), resume=True)
+            return Card(show, show["title"], video=movie(show))
         started = [v for v in known.values() if v["engaged_at"]]
         if started:
-            return Card(show, show["title"], video=max(started, key=lambda v: v["engaged_at"]), resume=True)
+            return Card(show, show["title"], video=max(started, key=lambda v: v["engaged_at"]))
         seasons = show.get("seasons") or []
         watched = [key for key, v in known.items() if v["watched_at"]]
         found = backend.next_episode(self.provider, show, seasons, *max(watched)) if watched else None
@@ -262,7 +263,7 @@ class App(xbmcgui.WindowXML):
             first = min((s["number"] for s in seasons), key=lambda n: (n == 0, n))  # Season 0 holds the specials.
             listed = backend.episodes(self.provider, show, first)
             found = (first, min(listed, key=lambda e: e["number"])) if listed else None
-        return Card(show, show["title"], video=episode(*found), resume=True) if found else None
+        return Card(show, show["title"], video=episode(*found)) if found else None
 
     # Drawing
 
@@ -298,17 +299,27 @@ class App(xbmcgui.WindowXML):
 
     def draw_home(self):
         page = self.page
-        watching = []
-        for show, video in self.store.continue_watching(self.provider):
-            if show["type"] == "movie":
-                watching.append(Card(show, show["title"], "Film", video=video, resume=True))
-            else:
-                watching.append(Card(show, episode_info(video), show["title"], video=video, resume=True))
+        watching = [Card(show, *self.video_labels(show, video), video=video)
+                    for show, video in self.store.continue_watching(self.provider)]
+        recent = [Card(show, *self.video_labels(show, video), recent=True)
+                  for show, video in self.store.recently_watched(self.provider)]
+        if not xbmcaddon.Addon(backend.ID).getSettingBool("recently_watched"):
+            recent = []
+        favorites = [Card.of(s) for s in self.store.favorites(self.provider)]
         self.setProperty("hero.count", str(len(page["hero"]) or ""))
         self.setProperty("background", "")
         if page["hero"]:
             self.show_hero(self.hero)
-        self.fill_rows(([("Continua a guardare", watching)] if watching else []) + page["rows"])
+        self.fill_rows([
+            ("Continua a guardare", watching),
+            ("Guardati di recente", recent),
+            ("Film preferiti", [c for c in favorites if c.show["type"] == "movie"]),
+            ("Serie TV preferite", [c for c in favorites if c.show["type"] == "tv"]),
+        ] + page["rows"])
+
+    @staticmethod
+    def video_labels(show, video):
+        return (show["title"], "Film") if show["type"] == "movie" else (episode_info(video), show["title"])
 
     def show_hero(self, index):
         self.hero = index % len(self.page["hero"])
@@ -385,7 +396,7 @@ class App(xbmcgui.WindowXML):
         self.setProperty("title", "%s  •  Stagione %d" % (show["title"], season))
         self.fill(EPISODES, [
             Card(show, episode_title(episode(season, e)), "Episodio %d" % e["number"],
-                 video=episode(season, e), poster=e.get("poster") or show.get("banner"), plot=e.get("overview") or "", resume=True)
+                 video=episode(season, e), poster=e.get("poster") or show.get("banner"), plot=e.get("overview") or "")
             for e in page["episodes"]])
         if not page["episodes"]:
             self.setProperty("empty", "Nessun episodio disponibile")
@@ -583,6 +594,9 @@ class App(xbmcgui.WindowXML):
                             lambda: self.change(lambda: self.mark_until(show, video, not watched))))
         if any(v["engaged_at"] for v in known.values()):
             choices.append(("Rimuovi da Continua a guardare", lambda: self.change(lambda: self.store.forget(provider, show))))
+        if card.recent:
+            choices.append(("Rimuovi da Guardati di recente",
+                            lambda: self.change(lambda: self.store.forget_played(provider, show))))
         picked = xbmcgui.Dialog().contextmenu([c[0] for c in choices])
         if picked >= 0:
             choices[picked][1]()

@@ -14,3 +14,11 @@ msgstr ""
 msgctxt "#32003"
 msgid "Seconds before the end to switch"
 msgstr ""
+
+msgctxt "#32004"
+msgid "Content"
+msgstr ""
+
+msgctxt "#32005"
+msgid "Show Recently watched in the home page"
+msgstr ""

@@ -1,4 +1,5 @@
 """What the user picked, watched and liked. One SQLite file, everything kept per provider like in StreamFlix."""
+import json
 import sqlite3
 import time
 from contextlib import closing
@@ -19,6 +20,10 @@ CREATE TABLE IF NOT EXISTS videos (
 );
 """
 
+# To "shows", after version 0.2.0. "played" is the last video started, as JSON.
+ADDED_COLUMNS = [("played_at", "REAL"), ("played", "TEXT")]
+RECENT = 10  # Movies, and as many series. StreamFlix's own limit.
+
 
 def movie(show):
     return {"season": 0, "number": 0, "episode_id": None, "title": show["title"]}
@@ -33,6 +38,10 @@ class Store:
         self.path = path
         with self._open() as db:
             db.executescript(SCHEMA)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(shows)")}
+            for name, kind in ADDED_COLUMNS:
+                if name not in columns:
+                    db.execute("ALTER TABLE shows ADD COLUMN %s %s" % (name, kind))
 
     def _open(self):
         # A connection per call: the interface and the service are separate interpreters.
@@ -81,6 +90,26 @@ class Store:
                    WHERE provider = ? AND type = ? AND id = ?""",
                 (time.time(), provider, show["type"], show["id"]),
             )
+
+    def played(self, provider, show, video):
+        with self._open() as db:
+            self._save_show(db, provider, show)
+            db.execute("UPDATE shows SET played_at = ?, played = ? WHERE provider = ? AND type = ? AND id = ?",
+                       (time.time(), json.dumps(video), provider, show["type"], show["id"]))
+
+    def recently_watched(self, provider):
+        """(show, last video) pairs, latest first."""
+        with self._open() as db:
+            rows = [row for type in ("movie", "tv") for row in db.execute(
+                """SELECT * FROM shows WHERE provider = ? AND type = ? AND played_at IS NOT NULL
+                   ORDER BY played_at DESC LIMIT ?""", (provider, type, RECENT))]
+        return [(dict(r), json.loads(r["played"])) for r in sorted(rows, key=lambda r: -r["played_at"])]
+
+    def forget_played(self, provider, show=None):
+        """Removes one show, or all of them, from "Recently watched"."""
+        with self._open() as db:
+            db.execute("UPDATE shows SET played_at = NULL WHERE provider = ?" + (" AND type = ? AND id = ?" if show else ""),
+                       (provider, show["type"], show["id"]) if show else (provider,))
 
     def favorites(self, provider):
         with self._open() as db:

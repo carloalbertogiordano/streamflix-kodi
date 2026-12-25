@@ -14,3 +14,11 @@ msgstr "Riproduzione automatica del prossimo episodio"
 msgctxt "#32003"
 msgid "Seconds before the end to switch"
 msgstr "Secondi prima della fine per passare al prossimo"
+
+msgctxt "#32004"
+msgid "Content"
+msgstr "Contenuti"
+
+msgctxt "#32005"
+msgid "Show Recently watched in the home page"
+msgstr "Mostra Guardati di recente nella Home"

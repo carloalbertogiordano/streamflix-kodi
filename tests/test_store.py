@@ -38,6 +38,26 @@ assert all(v["watched_at"] for v in s.videos("P", SHOW).values())
 s.mark("P", SHOW, [E1, E2], False)
 assert [k for k, v in s.videos("P", SHOW).items() if v["watched_at"]] == [(1, 3)]
 
+s.played("P", FILM, movie(FILM))
+s.played("P", SHOW, E1)
+s.played("P", SHOW, E2)
+recent = lambda: [(show["title"], v["number"]) for show, v in s.recently_watched("P")]
+assert recent() == [("Serie", 2), ("Nosferatu", 0)]
+s.forget_played("P", SHOW)
+assert recent() == [("Nosferatu", 0)] and s.recently_watched("other") == []
+s.forget_played("P")
+assert recent() == []
+
+# A database made by version 0.2.0 gets the new columns.
+import sqlite3
+old = sqlite3.connect(path + "-old")
+old.execute("CREATE TABLE shows (provider TEXT, type TEXT, id TEXT, title TEXT, poster TEXT, banner TEXT, favorite_at REAL, PRIMARY KEY (provider, type, id))")
+old.execute("INSERT INTO shows VALUES ('P', 'movie', '1', 'Old', NULL, NULL, 5)")
+old.commit()
+upgraded = Store(path + "-old")
+upgraded.played("P", FILM, movie(FILM))
+assert upgraded.favorites("P") and len(upgraded.recently_watched("P")) == 1
+
 s.toggle_favorite("P", FILM)
 s.progress("P", dict(FILM, poster=None), movie(FILM), 950, 1000)
 favorite = s.favorites("P")

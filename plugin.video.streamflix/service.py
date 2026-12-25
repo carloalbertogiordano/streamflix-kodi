@@ -69,6 +69,7 @@ class Player(xbmc.Player):
         playing = json.loads(raw) if raw else None
         if playing and playing["url"] == self.getPlayingFile():
             self.current = dict(playing, position=0, duration=0, saved=0)
+            self.store.played(playing["provider"], playing["show"], playing["video"])
 
     def onPlayBackStopped(self):
         self.save()
