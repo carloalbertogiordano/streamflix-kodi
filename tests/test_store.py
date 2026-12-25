@@ -1,0 +1,48 @@
+"""Run: python3 tests/test_store.py"""
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).parent.parent / "plugin.video.streamflix"))
+from store import Store, episode, movie
+
+path = tempfile.mkdtemp() + "/s.db"
+s = Store(path)
+FILM = {"type": "movie", "id": "1", "title": "Nosferatu", "poster": "p"}
+SHOW = {"type": "tv", "id": "1", "title": "Serie"}
+E1, E2, E3 = (episode(1, {"number": n, "id": "e%d" % n}) for n in (1, 2, 3))
+titles = lambda p="P": [(show["title"], v["season"], v["number"]) for show, v in s.continue_watching(p)]
+
+s.set_pref("provider", "P")
+assert Store(path).pref("provider") == "P" and s.pref("missing") is None
+
+assert not s.progress("P", FILM, movie(FILM), 100, 1000)
+assert not s.progress("P", SHOW, E1, 10, 100)
+assert titles() == [("Serie", 1, 1), ("Nosferatu", 0, 0)] and titles("other") == []
+assert s.badges("P")[2] == {"1": 0.1}, "a series with the same id must not mix with the movie"
+
+assert s.progress("P", SHOW, E1, 90, 100), "90% counts as watched"
+assert titles() == [("Nosferatu", 0, 0)]
+s.queue("P", SHOW, E2)
+assert titles()[0] == ("Serie", 1, 2)
+assert not s.progress("P", SHOW, E2, 5, 0), "an unknown duration is never watched"
+s.progress("P", SHOW, E3, 50, 100)
+assert titles()[0] == ("Serie", 1, 3) and len(titles()) == 2, "one card per series, the latest"
+
+s.forget("P", SHOW)
+assert titles() == [("Nosferatu", 0, 0)] and s.videos("P", SHOW)[1, 1]["watched_at"]
+
+s.mark("P", SHOW, [E1, E2, E3], True)
+assert all(v["watched_at"] for v in s.videos("P", SHOW).values())
+s.mark("P", SHOW, [E1, E2], False)
+assert [k for k, v in s.videos("P", SHOW).items() if v["watched_at"]] == [(1, 3)]
+
+s.toggle_favorite("P", FILM)
+s.progress("P", dict(FILM, poster=None), movie(FILM), 950, 1000)
+favorite = s.favorites("P")
+assert len(favorite) == 1 and favorite[0]["poster"] == "p", "progress must keep favorite and poster"
+assert s.badges("P") == ({("movie", "1")}, {"1"}, {})
+s.toggle_favorite("P", FILM)
+assert s.favorites("P") == []
+print("ok")
