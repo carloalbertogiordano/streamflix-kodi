@@ -1,30 +1,246 @@
 # StreamFlix for Kodi
 
-StreamFlix's TV interface and providers in Kodi 20 or later, on 64-bit x86 Linux.
-The StreamFlix Desktop backend is bundled and runs only on the device itself.
+[StreamFlix](https://git.gay/streamflix-reborn2/streamflix)'s TV interface and providers, inside Kodi.
+
+It remembers your provider, what you were watching and your favorites, and it updates itself when a new
+[StreamFlix Desktop](https://github.com/MyLuxy/streamflix-desktop) release comes out.
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Install](#install)
+- [How to use it](#how-to-use-it)
+- [Settings](#settings)
+- [Updates](#updates)
+- [Troubleshooting](#troubleshooting)
+- [Your data](#your-data)
+- [Development](#development)
+- [License](#license)
+
+This add-on hosts no videos. It shows what third-party sites offer: check that you are allowed to watch it where you live.
+
+## Features
+
+- Home page with featured titles, Continue watching, Recently watched and favorites
+- Movies, TV series, search, cast and filmographies, trailers
+- Resume where you stopped, with progress bars and watched marks
+- Mark a series as watched up to an episode, earlier seasons included
+- Next episode played automatically, with an "up next" box
+- Profiles, each with its own provider, history and favorites
+- Audio tracks and subtitles chosen from Kodi's normal player menus
+- DNS over HTTPS, and a way to change a provider's address when its site moves
+
+The interface is in Italian. Menu names below are given as they appear on screen.
+
+## Requirements
+
+| | |
+|---|---|
+| Kodi | 20 or later |
+| System | 64-bit x86 Linux with `setpriv` (part of `util-linux`, present on common distributions) |
+| Memory | 2 GB is enough: the bundled backend uses 150 to 250 MB |
+| Trailers | the YouTube add-on, already set up |
+
+Tested on Ubuntu 24.04 with Kodi 20.5, installed with `apt`, on a ZimaBoard with 2 GB of memory.
+Kodi from Flatpak or Snap has not been tested. Windows, Android, ARM boards such as the Raspberry Pi, and LibreELEC
+are not supported. Java is not needed.
 
 ## Install
 
-1. In Kodi, allow unknown sources and install `repository.streamflix-1.0.0.zip` from this project's page.
-2. Install StreamFlix from that repository, under video add-ons. From then on Kodi updates it by itself.
+Installing from the repository, rather than from the add-on's own zip, is what makes automatic updates work.
 
-Trailers need the YouTube add-on.
+### 1. Allow unknown sources
 
-## Publishing
+Settings (gear icon) > **System** > **Add-ons** (*Sistema > Add-on*): turn on **Unknown sources** (*Sorgenti sconosciute*)
+and confirm the warning.
 
-`.github/workflows/release.yml` looks for a new StreamFlix Desktop release every day, rebuilds, tests and publishes a
-Kodi repository on GitHub Pages. In the repository settings, set Pages > Source to "GitHub Actions".
-If upstream changes break `backend/kodi.patch` or a test, nothing is published and the installed version stays.
+### 2. Add the download page to Kodi
 
-## Build by hand
+1. Settings > **File manager** (*Gestore file*) > **Add source** (*Aggiungi sorgente*).
+2. Select `<None>`, type this address and confirm:
 
-    backend/build.sh            # needs a JDK 17
-    backend/check.sh
-    ./build.sh                  # dist/plugin.video.streamflix-<version>.zip
+       https://carloalbertogiordano.github.io/streamflix-kodi/
 
-`tools/make_skin.py` and `tools/make_strings.py` generate the window layouts, icons and settings;
-the first needs a copy of StreamFlix in `streamflix/`.
+3. Name it `streamflix` and select **OK**.
+
+Without a keyboard, you can instead download `repository.streamflix-1.0.0.zip` from the
+[latest release](https://github.com/carloalbertogiordano/streamflix-kodi/releases/latest) on a computer and copy it to the device, for example with a USB stick.
+
+### 3. Install the repository
+
+1. Settings > **Add-ons** (*Add-on*) > **Install from zip file** (*Installa da file zip*).
+2. Open `streamflix`, or the folder you copied the file to, and select `repository.streamflix-1.0.0.zip`.
+3. Wait for the notification that says it is installed.
+
+### 4. Install StreamFlix
+
+1. In the same menu: **Install from repository** (*Installa da repository*) > **StreamFlix Repository** >
+   **Video add-ons** (*Add-on video*) > **StreamFlix** > **Install**.
+2. It is about 36 MB, so give it a minute.
+
+### 5. Open it
+
+From Kodi's home page: **Add-ons** > **Video add-ons** > **StreamFlix**. Choose a provider: those in your language come first.
+The first start can take a few seconds more, while the backend boots.
+
+## How to use it
+
+Everything works with a remote control, a keyboard or the Kore app.
+
+| Key | What it does |
+|---|---|
+| Arrows | Move. Left from the first column opens the sidebar |
+| OK | Open, or play |
+| Menu, or `C` on a keyboard | Options for the selected title |
+| Back | Previous page. From the sidebar, it closes StreamFlix |
+
+### Sidebar
+
+From top to bottom: profile, provider, *Cerca* (search), *Home*, *Film* (movies), *Serie TV*, *Preferiti* (favorites),
+*Impostazioni* (settings).
+
+### Continue watching
+
+Stop a video whenever you like: after 20 seconds it appears under *Continua a guardare*, and starts again from there.
+A video counts as watched after 90%. When an episode is finished, the next one takes its place.
+
+To take something off the row, select it, open the options and choose *Rimuovi da Continua a guardare*.
+What you already watched stays marked.
+
+### Mark as watched
+
+Open a series, then a season, select an episode and open the options:
+
+- *Segna come visto*: only this episode
+- *Segna come visto fino a qui*: this one and all those before it, in every earlier season too
+
+On an episode already watched, the same entries remove the marks.
+
+### Next episode
+
+In the last 30 seconds a box offers the next episode. *Riproduci ora* plays it at once, *Nascondi* hides the box.
+If you do nothing, it starts 3 seconds before the end. Hiding the box does not cancel this: to stop it, turn off
+automatic playback in the settings.
+
+### Favorites
+
+Add a title with the button on its page, or from the options. In *Preferiti*, the options also offer:
+
+- *Ordina preferiti*: by hand, latest first, or by title
+- *Riordina preferito*: move the title with left and right, then press OK
+- *Scambia film e serie TV*: which of the two rows comes first
+
+### Profiles
+
+Select the colored square at the top of the sidebar. *Aggiungi profilo* creates a profile. To rename it, change its color or
+delete it, select it and open the options. Deleting a profile also deletes its history and favorites.
+Profiles have no password.
+
+### Audio and subtitles
+
+While a video plays, open Kodi's player menu and use the audio and subtitle settings. Kore can change them too.
+Rewind is ignored, because these streams freeze: to go back, use the seek bar or the skip-back key.
+
+## Settings
+
+Open *Impostazioni*, the last entry of the sidebar.
+
+| Entry | What it does |
+|---|---|
+| *Riproduzione e contenuti* | Automatic next episode, how early it starts, and the Recently watched row |
+| *Cancella cronologia Guardati di recente* | Empties that row for the current profile and provider |
+| *DNS over HTTPS (DoH)* | Which server finds the providers' addresses. Cloudflare by default |
+| *API Key TMDb personalizzata* | Your own TMDb key, instead of the built-in one |
+| *Dominio di …* | The address of the current provider |
+
+If a DNS server does not answer, it is refused and the previous one stays. *DNS di sistema* uses your network's DNS, which may
+block some providers. DNS, TMDb key and addresses apply to all profiles.
+
+## Updates
+
+Kodi checks for updates by itself and installs them, as long as Settings > **System** > **Add-ons** > **Updates** is set to
+install automatically, which is the default. Your history and favorites are kept.
+
+To check right away: Settings > **Add-ons** > **Install from repository**, select **StreamFlix Repository**, open the options
+and choose **Check for updates** (*Controlla aggiornamenti*).
+
+If you installed StreamFlix from its own zip, Kodi does not update it. Uninstall it, keep the data when Kodi asks, then
+follow the [installation](#install) from step 3.
+
+## Troubleshooting
+
+**"Backend non raggiungibile".** The backend is still starting, or could not start. Wait half a minute and try again. Then check that
+`setpriv --version` works in a terminal, and that the system is 64-bit x86 (`uname -m` prints `x86_64`).
+
+**A provider is empty or shows errors.** Try another one, to see whether the problem is that site. If only one fails, its site may
+be down or may have moved: open it in a browser, and if the address is new, enter it under *Dominio di …*.
+If they all fail, try another DNS server.
+
+**"Nessun server disponibile".** None of the servers of that title works right now. Some need a full web browser to be opened, and
+this version leaves it out because it does not fit in 2 GB of memory.
+
+**The trailer does not start.** Open the YouTube add-on once by itself and finish its setup.
+
+**No voices, only music and effects.** Check the audio output: a stereo device on a surround output can lose the center channel.
+In Settings > **System** > **Audio**, set the number of channels to 2.0.
+
+**Kodi shows an old version of the add-on.** Restart Kodi.
+
+**Reporting a problem.** Open an issue with your system, the Kodi version, the provider and what you did. The lines containing
+`StreamFlix` in `~/.kodi/temp/kodi.log` help. Read them before posting: the log may contain titles you watched and
+addresses.
+
+## Your data
+
+Everything stays on the device, in `~/.kodi/userdata/addon_data/plugin.video.streamflix/`:
+
+| File | Content |
+|---|---|
+| `streamflix.db` | History, favorites and provider of the first profile |
+| `streamflix-<id>.db` | The same, for each other profile |
+| `profiles.json` | Profile names and colors |
+| `.streamflix/` | Backend settings: DNS, TMDb key, provider addresses |
+
+To back up, close Kodi and copy that folder. The backend accepts connections only from the device itself. It contacts the
+providers, their video servers, TMDb and the DNS server you chose.
+
+## Development
+
+| Path | Content |
+|---|---|
+| `plugin.video.streamflix/app.py` | The interface |
+| `plugin.video.streamflix/service.py` | Runs the backend, saves progress, offers the next episode |
+| `plugin.video.streamflix/backend.py` | Talks to the backend |
+| `plugin.video.streamflix/store.py`, `profiles.py` | What is remembered |
+| `backend/` | The StreamFlix Desktop commit in use, the changes made to it, and how to build it |
+| `tools/` | Generators for window layouts, settings and the Kodi repository |
+
+Run the tests, which need only Python:
+
+    for test in tests/test_*.py; do python3 "$test"; done
+
+Build the package, which needs git and a JDK 17:
+
+    backend/build.sh     # dist/streamflix-backend-linux-x64.tar.gz
+    backend/check.sh     # starts it and checks that it answers
+    ./build.sh           # dist/plugin.video.streamflix-<version>.zip
+
+The layouts, icons and settings page are generated, so change the generators and run them again.
+`tools/make_strings.py` needs only Python. `tools/make_skin.py` also needs Pillow, `rsvg-convert` and a copy of StreamFlix in
+`streamflix/`.
+
+### Releases
+
+`.github/workflows/release.yml` runs every day. When StreamFlix Desktop has a new release it applies `backend/kodi.patch`, builds,
+tests, raises the version, publishes the Kodi repository on GitHub Pages and adds both packages to the releases. If the patch no longer applies or a test
+fails, nothing is published and everybody keeps the version they have.
+
+A push to `main` publishes too, except when only Markdown files change. When you change the add-on, raise `version` in
+`addon.xml`, or Kodi will not see an update.
+
+To publish from a fork, set Settings > Pages > Source to **GitHub Actions**, and enable the workflow in the Actions tab. The repository
+address is taken from the fork's name. GitHub pauses scheduled runs after 60 days without activity in the repository.
 
 ## License
 
-GPL v3, see [LICENSE](LICENSE). Credits are in [NOTICE](NOTICE).
+GPL v3, see [LICENSE](LICENSE). StreamFlix and StreamFlix Desktop are under the Apache License 2.0; credits are in
+[NOTICE](NOTICE).
