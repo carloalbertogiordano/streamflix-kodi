@@ -50,4 +50,8 @@ assert calls[-1][1] == {"provider": "P", "itemId": "s", "type": "tv", "seasonNum
 assert url == backend.BASE + "/manifest.m3u8?token=x" and hls
 assert [Path(s).name for s in subtitles] == ["segment?a", "01 Italian  CC.forced.ita.vtt"], subtitles
 assert "Ciao" in Path(subtitles[1]).read_text()
+
+for link in ("https://www.youtube.com/watch?v=FC6jFoYm3xs", "https://youtu.be/FC6jFoYm3xs?t=1", "https://www.youtube.com/embed/FC6jFoYm3xs"):
+    assert backend.youtube_id(link) == "FC6jFoYm3xs"
+assert backend.youtube_id(None) is None and backend.youtube_id("https://example.com/a.mp4") is None
 print("ok")

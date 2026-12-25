@@ -10,7 +10,7 @@ import playback
 from playback import episode_title
 from store import Store, episode, movie
 
-SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TO_CONTENT = 10, 201, 301, 302, 99
+SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON, TO_CONTENT = 10, 201, 301, 302, 303, 99
 GRID, EPISODES, PROVIDERS, FIRST_ROW, ROWS = 400, 500, 600, 2000, 24
 RUNNING = "streamflix.running"
 HERO_SECONDS = 8
@@ -113,6 +113,8 @@ class App(xbmcgui.WindowXML):
             elif id == FAVORITE_BUTTON:
                 self.store.toggle_favorite(self.provider, self.page["show"])
                 self.draw_detail()
+            elif id == TRAILER_BUTTON:
+                self.play_trailer(self.page["show"]["trailer"])
             elif id == PROVIDERS:
                 self.choose_provider(self.providers[self.getControl(id).getSelectedPosition()])
             else:
@@ -326,6 +328,7 @@ class App(xbmcgui.WindowXML):
         self.setProperty("detail.genres", ", ".join(g["name"] for g in show.get("genres") or []))
         self.setProperty("detail.plot", show.get("overview") or "")
         self.setProperty("detail.favorite", "Rimuovi dai preferiti" if (show["type"], show["id"]) in favorites else "Aggiungi ai preferiti")
+        self.setProperty("detail.trailer", "1" if backend.youtube_id(show.get("trailer")) else "")
         self.draw_watch()
         rows = []
         if show.get("seasons"):
@@ -529,7 +532,7 @@ class App(xbmcgui.WindowXML):
         card = self.selected(id)
         if id == HERO_BUTTON:
             card = Card.of(page["hero"][self.hero])
-        elif page["view"] == "detail" and id in (WATCH_BUTTON, FAVORITE_BUTTON):
+        elif page["view"] == "detail" and id in (WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON):
             card = Card.of(page["show"])
         if not card or card.season is not None:
             return
@@ -570,6 +573,14 @@ class App(xbmcgui.WindowXML):
         self.load(work, lambda _: self.restore())
 
     # Playback
+
+    def play_trailer(self, url):
+        if not xbmc.getCondVisibility("System.AddonIsEnabled(plugin.video.youtube)"):
+            if xbmcgui.Dialog().yesno("StreamFlix", "Per i trailer serve l'addon YouTube. Installarlo?"):
+                xbmc.executebuiltin("InstallAddon(plugin.video.youtube)")
+            return
+        self.remember_focus()
+        xbmc.executebuiltin("PlayMedia(plugin://plugin.video.youtube/play/?video_id=%s)" % backend.youtube_id(url))
 
     def play(self, card):
         show, video = card.show, card.video

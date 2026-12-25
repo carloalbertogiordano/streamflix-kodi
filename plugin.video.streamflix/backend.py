@@ -114,6 +114,11 @@ def image(url):
     return BASE + "/image?" + urlencode({"url": url}) if url else ""
 
 
+def youtube_id(url):
+    found = re.search(r"(?:youtu\.be/|[?&]v=|/embed/)([\w-]{11})", url or "")
+    return found.group(1) if found else None
+
+
 def show_details(provider, show):
     return api("movie" if show["type"] == "movie" else "tvshow", provider=provider, id=show["id"])
 
