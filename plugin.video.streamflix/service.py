@@ -11,6 +11,7 @@ import xbmcgui
 
 import backend
 import playback
+from backend import tr
 from profiles import Profiles
 from store import Store, episode
 
@@ -125,8 +126,8 @@ class Player(xbmc.Player):
                 self.box.setProperty("episode", "S%d E%d" % (video["season"], video["number"]))
                 self.box.setProperty("title", playback.episode_title(video))
                 self.box.show()
-            self.box.setProperty("countdown", "Riproduzione del prossimo tra %ds" % max(0, remaining - autoplay_buffer())
-                                 if autoplay() else "Prossimo episodio pronto")
+            self.box.setProperty("countdown", tr("Next episode in %ds") % max(0, remaining - autoplay_buffer())
+                                 if autoplay() else tr("Next episode ready"))
 
     def hide_box(self):
         if self.box:

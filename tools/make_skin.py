@@ -50,6 +50,12 @@ def textures():
     fade.save(media / "gradient.png")
 
 
+def tr(text):
+    """A reference to a text of strings.po, which Kodi translates."""
+    texts = (ROOT / "plugin.video.streamflix/resources/language/resource.language.en_gb/strings.po").read_text()
+    return "$ADDON[plugin.video.streamflix %s]" % re.search(r'msgctxt "#(\d+)"\nmsgid "%s"' % re.escape(text), texts)[1]
+
+
 def image(x, y, w, h, texture, extra=""):
     return ('<control type="image"><left>%s</left><top>%s</top><width>%s</width><height>%s</height>%s%s</control>'
             % (x, y, w, h, texture if texture.startswith("<") else "<texture>%s</texture>" % texture, extra))
@@ -181,7 +187,7 @@ def page():
             + label(X, 150, 1100, 90, prop("hero.title"), "font60")
             + label(X, 262, 1100, 40, prop("hero.meta"), "font27", "B3FFFFFF")
             + textbox(X, 350, 780, 190, prop("hero.plot"))
-            + button(201, X, 604, 270, "Guarda ora", nav(down=first)) + dots + "</control>")
+            + button(201, X, 604, 270, tr("Watch now"), nav(down=first)) + dots + "</control>")
     detail = ('<control type="group" id="300"><width>1920</width><height>800</height><visible>%s</visible>' % is_detail
               + image(X, 90, 400, 600, '<texture background="true">%s</texture>' % prop("detail.poster"), "<aspectratio>scale</aspectratio>")
               + label(630, 90, 1220, 90, prop("detail.title"), "font60", extra="<scroll>true</scroll>")
@@ -190,7 +196,7 @@ def page():
               + textbox(630, 310, 1100, 230, prop("detail.plot"))
               + button(301, 630, 604, 400, prop("detail.watch"), nav(right=302, down=first) + "<visible>!String.IsEmpty(Window.Property(detail.watch))</visible>")
               + button(302, 1050, 604, 420, prop("detail.favorite"), nav(left=301, right=303, down=first) + "<visible>!String.IsEmpty(Window.Property(detail.watch))</visible>")
-              + button(303, 1490, 604, 220, "Trailer", nav(left=302, down=first) + "<visible>!String.IsEmpty(Window.Property(detail.trailer))</visible>")
+              + button(303, 1490, 604, 220, tr("Trailer"), nav(left=302, down=first) + "<visible>!String.IsEmpty(Window.Property(detail.trailer))</visible>")
               + image(630, 690, 400, 8, prop("detail.progress"), "<visible>!String.IsEmpty(Window.Property(detail.progress))</visible>")
               + "</control>")
     rows = ""
@@ -225,12 +231,12 @@ def next_episode():
     save("streamflix-next.xml", [
         image(x, y, 632, 242, '<texture border="8" colordiffuse="F0181818">rounded.png</texture>'),
         image(x + 20, y + 20, 192, 108, prop("poster"), "<aspectratio>scale</aspectratio>"),
-        label(x + 232, y + 16, 380, 30, "In arrivo", "font25_title", "B3FFFFFF"),
+        label(x + 232, y + 16, 380, 30, tr("Up next"), "font25_title", "B3FFFFFF"),
         label(x + 232, y + 44, 380, 34, prop("episode"), "font27"),
         label(x + 232, y + 76, 380, 34, prop("title"), "font27", extra="<scroll>true</scroll>"),
         label(x + 232, y + 108, 380, 30, prop("countdown"), "font25_title", "B3FFFFFF"),
-        button(10, x + 20, y + 150, 290, "Riproduci ora", nav(left=None, right=11)),
-        button(11, x + 326, y + 150, 286, "Nascondi", nav(left=10)),
+        button(10, x + 20, y + 150, 290, tr("Play now"), nav(left=None, right=11)),
+        button(11, x + 326, y + 150, 286, tr("Hide"), nav(left=10)),
     ])
 
 

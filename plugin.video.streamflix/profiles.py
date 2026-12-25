@@ -11,10 +11,10 @@ NAME_LENGTH = 30
 
 
 class Profiles:
-    def __init__(self, folder):
+    def __init__(self, folder, default_name="Default"):
         self.folder = folder
         self.path = os.path.join(folder, "profiles.json")
-        self.all = [{"id": "default", "name": "Predefinito", "color": COLORS[0]}]
+        self.all = [{"id": "default", "name": default_name, "color": COLORS[0]}]
         self.active = "default"
         if os.path.exists(self.path):
             with open(self.path) as file:

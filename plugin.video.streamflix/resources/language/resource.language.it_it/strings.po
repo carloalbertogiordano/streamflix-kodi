@@ -22,3 +22,359 @@ msgstr "Contenuti"
 msgctxt "#32005"
 msgid "Show Recently watched in the home page"
 msgstr "Mostra Guardati di recente nella Home"
+
+msgctxt "#32006"
+msgid "Profile"
+msgstr "Profilo"
+
+msgctxt "#32007"
+msgid "Change provider"
+msgstr "Cambia provider"
+
+msgctxt "#32008"
+msgid "Search"
+msgstr "Cerca"
+
+msgctxt "#32009"
+msgid "Home"
+msgstr "Home"
+
+msgctxt "#32010"
+msgid "TV series"
+msgstr "Serie TV"
+
+msgctxt "#32011"
+msgid "Favorites"
+msgstr "Preferiti"
+
+msgctxt "#32012"
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgctxt "#32013"
+msgid "Unexpected error"
+msgstr "Errore imprevisto"
+
+msgctxt "#32014"
+msgid "Choose a provider first"
+msgstr "Scegli prima un provider"
+
+msgctxt "#32015"
+msgid "Results for “%s”"
+msgstr "Risultati per “%s”"
+
+msgctxt "#32016"
+msgid "New profile"
+msgstr "Nuovo profilo"
+
+msgctxt "#32017"
+msgid "Switch to this profile"
+msgstr "Passa a questo profilo"
+
+msgctxt "#32018"
+msgid "Rename"
+msgstr "Rinomina"
+
+msgctxt "#32019"
+msgid "Change color"
+msgstr "Cambia colore"
+
+msgctxt "#32020"
+msgid "Delete"
+msgstr "Elimina"
+
+msgctxt "#32021"
+msgid "Rename profile"
+msgstr "Rinomina profilo"
+
+msgctxt "#32022"
+msgid "Profile color"
+msgstr "Colore profilo"
+
+msgctxt "#32023"
+msgid "Delete profile"
+msgstr "Elimina profilo"
+
+msgctxt "#32024"
+msgid "Are you sure you want to delete “%s”?"
+msgstr "Sei sicuro di voler eliminare “%s”?"
+
+msgctxt "#32025"
+msgid "Who is watching?"
+msgstr "Chi sta guardando?"
+
+msgctxt "#32026"
+msgid "Add profile"
+msgstr "Aggiungi profilo"
+
+msgctxt "#32027"
+msgid "Default"
+msgstr "Predefinito"
+
+msgctxt "#32028"
+msgid "Continue watching"
+msgstr "Continua a guardare"
+
+msgctxt "#32029"
+msgid "Recently watched"
+msgstr "Guardati di recente"
+
+msgctxt "#32030"
+msgid "Favorite movies"
+msgstr "Film preferiti"
+
+msgctxt "#32031"
+msgid "Favorite TV series"
+msgstr "Serie TV preferite"
+
+msgctxt "#32032"
+msgid "You have no favorites yet"
+msgstr "Non hai ancora nessun preferito"
+
+msgctxt "#32033"
+msgid "Moving, press OK to confirm"
+msgstr "Elemento in spostamento, premi OK per confermare"
+
+msgctxt "#32034"
+msgid "By hand"
+msgstr "Ordine manuale"
+
+msgctxt "#32035"
+msgid "Recently added"
+msgstr "Aggiunti di recente"
+
+msgctxt "#32036"
+msgid "Title A–Z"
+msgstr "Titolo A–Z"
+
+msgctxt "#32037"
+msgid "Title Z–A"
+msgstr "Titolo Z–A"
+
+msgctxt "#32038"
+msgid "Sort favorites"
+msgstr "Ordina preferiti"
+
+msgctxt "#32039"
+msgid "Filmography"
+msgstr "Filmografia"
+
+msgctxt "#32040"
+msgid "No titles available"
+msgstr "Nessun titolo disponibile"
+
+msgctxt "#32041"
+msgid "Remove from favorites"
+msgstr "Rimuovi dai preferiti"
+
+msgctxt "#32042"
+msgid "Add to favorites"
+msgstr "Aggiungi ai preferiti"
+
+msgctxt "#32043"
+msgid "Seasons"
+msgstr "Stagioni"
+
+msgctxt "#32044"
+msgid "Season %d"
+msgstr "Stagione %d"
+
+msgctxt "#32045"
+msgid "Cast"
+msgstr "Cast"
+
+msgctxt "#32046"
+msgid "You may also like"
+msgstr "Ti potrebbe piacere"
+
+msgctxt "#32047"
+msgid "Resume"
+msgstr "Riprendi"
+
+msgctxt "#32048"
+msgid "Watch"
+msgstr "Guarda"
+
+msgctxt "#32049"
+msgid "Watch now"
+msgstr "Guarda ora"
+
+msgctxt "#32050"
+msgid "No episodes"
+msgstr "Nessun episodio"
+
+msgctxt "#32051"
+msgid "Episode %d"
+msgstr "Episodio %d"
+
+msgctxt "#32052"
+msgid "No episodes available"
+msgstr "Nessun episodio disponibile"
+
+msgctxt "#32053"
+msgid "No results"
+msgstr "Nessun risultato"
+
+msgctxt "#32054"
+msgid "Choose a provider"
+msgstr "Scegli un provider"
+
+msgctxt "#32055"
+msgid "Playback and content"
+msgstr "Riproduzione e contenuti"
+
+msgctxt "#32056"
+msgid "Clear Recently watched history"
+msgstr "Cancella cronologia Guardati di recente"
+
+msgctxt "#32057"
+msgid "Custom TMDb API key"
+msgstr "API Key TMDb personalizzata"
+
+msgctxt "#32058"
+msgid "Are you sure you want to clear all the Recently watched history?"
+msgstr "Sei sicuro di voler cancellare tutta la cronologia dei Guardati di recente?"
+
+msgctxt "#32059"
+msgid "You are using a custom API key."
+msgstr "Stai usando una API Key personalizzata."
+
+msgctxt "#32060"
+msgid "Change"
+msgstr "Cambia"
+
+msgctxt "#32061"
+msgid "Use the built-in one"
+msgstr "Usa quella predefinita"
+
+msgctxt "#32062"
+msgid "TMDb API key"
+msgstr "API Key TMDb"
+
+msgctxt "#32063"
+msgid "API key updated"
+msgstr "API Key aggiornata correttamente"
+
+msgctxt "#32064"
+msgid "Using the built-in API key"
+msgstr "API Key di default in uso"
+
+msgctxt "#32065"
+msgid "System DNS"
+msgstr "DNS di sistema"
+
+msgctxt "#32066"
+msgid "The address of %s cannot be changed"
+msgstr "Il dominio di %s non si può cambiare"
+
+msgctxt "#32067"
+msgid "Change address"
+msgstr "Cambia dominio"
+
+msgctxt "#32068"
+msgid "Restore address"
+msgstr "Ripristina dominio"
+
+msgctxt "#32069"
+msgid "Go to the movie"
+msgstr "Vai al film"
+
+msgctxt "#32070"
+msgid "Go to the TV series"
+msgstr "Vai alla serie TV"
+
+msgctxt "#32071"
+msgid "Mark as not watched"
+msgstr "Segna come non visto"
+
+msgctxt "#32072"
+msgid "Mark as watched"
+msgstr "Segna come visto"
+
+msgctxt "#32073"
+msgid "Mark as not watched up to here"
+msgstr "Segna come non visto fino a qui"
+
+msgctxt "#32074"
+msgid "Mark as watched up to here"
+msgstr "Segna come visto fino a qui"
+
+msgctxt "#32075"
+msgid "Remove from Continue watching"
+msgstr "Rimuovi da Continua a guardare"
+
+msgctxt "#32076"
+msgid "Remove from Recently watched"
+msgstr "Rimuovi da Guardati di recente"
+
+msgctxt "#32077"
+msgid "Rearrange favorite"
+msgstr "Riordina preferito"
+
+msgctxt "#32078"
+msgid "Swap movies and series"
+msgstr "Scambia film e serie TV"
+
+msgctxt "#32079"
+msgid "Trailers need the YouTube add-on. Install it?"
+msgstr "Per i trailer serve l'addon YouTube. Installarlo?"
+
+msgctxt "#32080"
+msgid "Backend not reachable: %s"
+msgstr "Backend non raggiungibile: %s"
+
+msgctxt "#32081"
+msgid "Invalid address"
+msgstr "Indirizzo non valido"
+
+msgctxt "#32082"
+msgid "The chosen DNS does not answer, keeping the previous one"
+msgstr "Il DNS scelto non risponde, resta quello di prima"
+
+msgctxt "#32083"
+msgid "No server available"
+msgstr "Nessun server disponibile"
+
+msgctxt "#32084"
+msgid "Next episode in %ds"
+msgstr "Riproduzione del prossimo tra %ds"
+
+msgctxt "#32085"
+msgid "Next episode ready"
+msgstr "Prossimo episodio pronto"
+
+msgctxt "#32086"
+msgid "Movies"
+msgstr "Film"
+
+msgctxt "#32087"
+msgid "Movie"
+msgstr "Film"
+
+msgctxt "#32088"
+msgid "Address of %s"
+msgstr "Dominio di %s"
+
+msgctxt "#32089"
+msgid "Address: %s"
+msgstr "Dominio: %s"
+
+msgctxt "#32090"
+msgid "not reachable"
+msgstr "non raggiungibile"
+
+msgctxt "#32091"
+msgid "Trailer"
+msgstr "Trailer"
+
+msgctxt "#32092"
+msgid "Up next"
+msgstr "In arrivo"
+
+msgctxt "#32093"
+msgid "Play now"
+msgstr "Riproduci ora"
+
+msgctxt "#32094"
+msgid "Hide"
+msgstr "Nascondi"

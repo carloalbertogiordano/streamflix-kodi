@@ -8,7 +8,10 @@ from unittest.mock import MagicMock
 sys.dont_write_bytecode = True
 for name in ("xbmc", "xbmcaddon", "xbmcgui", "xbmcvfs"):
     sys.modules[name] = MagicMock()
-sys.modules["xbmcvfs"].translatePath.return_value = tempfile.mkdtemp()
+profile = tempfile.mkdtemp()
+sys.modules["xbmcaddon"].Addon.return_value.getAddonInfo.side_effect = lambda name: name
+sys.modules["xbmcvfs"].translatePath.side_effect = lambda name: profile if name == "profile" else str(
+    Path(__file__).parent.parent / "plugin.video.streamflix")
 sys.path.insert(0, str(Path(__file__).parent.parent / "plugin.video.streamflix"))
 import backend
 

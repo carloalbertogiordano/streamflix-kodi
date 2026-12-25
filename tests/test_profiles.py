@@ -11,7 +11,7 @@ from store import Store
 
 folder = tempfile.mkdtemp()
 p = Profiles(folder)
-assert p.current["name"] == "Predefinito" and p.database().endswith("/streamflix.db"), "the existing history stays with the first profile"
+assert p.current["name"] == "Default" and p.database().endswith("/streamflix.db"), "the existing history stays with the first profile"
 assert not p.delete(p.current)
 Store(p.database()).set_pref("provider", "A")
 p.create("Anna")

@@ -5,6 +5,7 @@ import xbmc
 import xbmcgui
 
 import backend
+from backend import tr
 
 PLAYING = "streamflix.playing"  # Kodi home window property: tells the service what is being played.
 RESUME_FROM = 20  # Seconds. StreamFlix ignores anything shorter too.
@@ -12,7 +13,7 @@ RESUME_FROM = 20  # Seconds. StreamFlix ignores anything shorter too.
 
 def episode_title(video):
     title = video["title"] or ""
-    return "Episodio %d" % video["number"] if title in ("", str(video["number"])) else title
+    return tr("Episode %d") % video["number"] if title in ("", str(video["number"])) else title
 
 
 def start(store, provider, show, video, stream):

@@ -22,3 +22,359 @@ msgstr ""
 msgctxt "#32005"
 msgid "Show Recently watched in the home page"
 msgstr ""
+
+msgctxt "#32006"
+msgid "Profile"
+msgstr ""
+
+msgctxt "#32007"
+msgid "Change provider"
+msgstr ""
+
+msgctxt "#32008"
+msgid "Search"
+msgstr ""
+
+msgctxt "#32009"
+msgid "Home"
+msgstr ""
+
+msgctxt "#32010"
+msgid "TV series"
+msgstr ""
+
+msgctxt "#32011"
+msgid "Favorites"
+msgstr ""
+
+msgctxt "#32012"
+msgid "Settings"
+msgstr ""
+
+msgctxt "#32013"
+msgid "Unexpected error"
+msgstr ""
+
+msgctxt "#32014"
+msgid "Choose a provider first"
+msgstr ""
+
+msgctxt "#32015"
+msgid "Results for “%s”"
+msgstr ""
+
+msgctxt "#32016"
+msgid "New profile"
+msgstr ""
+
+msgctxt "#32017"
+msgid "Switch to this profile"
+msgstr ""
+
+msgctxt "#32018"
+msgid "Rename"
+msgstr ""
+
+msgctxt "#32019"
+msgid "Change color"
+msgstr ""
+
+msgctxt "#32020"
+msgid "Delete"
+msgstr ""
+
+msgctxt "#32021"
+msgid "Rename profile"
+msgstr ""
+
+msgctxt "#32022"
+msgid "Profile color"
+msgstr ""
+
+msgctxt "#32023"
+msgid "Delete profile"
+msgstr ""
+
+msgctxt "#32024"
+msgid "Are you sure you want to delete “%s”?"
+msgstr ""
+
+msgctxt "#32025"
+msgid "Who is watching?"
+msgstr ""
+
+msgctxt "#32026"
+msgid "Add profile"
+msgstr ""
+
+msgctxt "#32027"
+msgid "Default"
+msgstr ""
+
+msgctxt "#32028"
+msgid "Continue watching"
+msgstr ""
+
+msgctxt "#32029"
+msgid "Recently watched"
+msgstr ""
+
+msgctxt "#32030"
+msgid "Favorite movies"
+msgstr ""
+
+msgctxt "#32031"
+msgid "Favorite TV series"
+msgstr ""
+
+msgctxt "#32032"
+msgid "You have no favorites yet"
+msgstr ""
+
+msgctxt "#32033"
+msgid "Moving, press OK to confirm"
+msgstr ""
+
+msgctxt "#32034"
+msgid "By hand"
+msgstr ""
+
+msgctxt "#32035"
+msgid "Recently added"
+msgstr ""
+
+msgctxt "#32036"
+msgid "Title A–Z"
+msgstr ""
+
+msgctxt "#32037"
+msgid "Title Z–A"
+msgstr ""
+
+msgctxt "#32038"
+msgid "Sort favorites"
+msgstr ""
+
+msgctxt "#32039"
+msgid "Filmography"
+msgstr ""
+
+msgctxt "#32040"
+msgid "No titles available"
+msgstr ""
+
+msgctxt "#32041"
+msgid "Remove from favorites"
+msgstr ""
+
+msgctxt "#32042"
+msgid "Add to favorites"
+msgstr ""
+
+msgctxt "#32043"
+msgid "Seasons"
+msgstr ""
+
+msgctxt "#32044"
+msgid "Season %d"
+msgstr ""
+
+msgctxt "#32045"
+msgid "Cast"
+msgstr ""
+
+msgctxt "#32046"
+msgid "You may also like"
+msgstr ""
+
+msgctxt "#32047"
+msgid "Resume"
+msgstr ""
+
+msgctxt "#32048"
+msgid "Watch"
+msgstr ""
+
+msgctxt "#32049"
+msgid "Watch now"
+msgstr ""
+
+msgctxt "#32050"
+msgid "No episodes"
+msgstr ""
+
+msgctxt "#32051"
+msgid "Episode %d"
+msgstr ""
+
+msgctxt "#32052"
+msgid "No episodes available"
+msgstr ""
+
+msgctxt "#32053"
+msgid "No results"
+msgstr ""
+
+msgctxt "#32054"
+msgid "Choose a provider"
+msgstr ""
+
+msgctxt "#32055"
+msgid "Playback and content"
+msgstr ""
+
+msgctxt "#32056"
+msgid "Clear Recently watched history"
+msgstr ""
+
+msgctxt "#32057"
+msgid "Custom TMDb API key"
+msgstr ""
+
+msgctxt "#32058"
+msgid "Are you sure you want to clear all the Recently watched history?"
+msgstr ""
+
+msgctxt "#32059"
+msgid "You are using a custom API key."
+msgstr ""
+
+msgctxt "#32060"
+msgid "Change"
+msgstr ""
+
+msgctxt "#32061"
+msgid "Use the built-in one"
+msgstr ""
+
+msgctxt "#32062"
+msgid "TMDb API key"
+msgstr ""
+
+msgctxt "#32063"
+msgid "API key updated"
+msgstr ""
+
+msgctxt "#32064"
+msgid "Using the built-in API key"
+msgstr ""
+
+msgctxt "#32065"
+msgid "System DNS"
+msgstr ""
+
+msgctxt "#32066"
+msgid "The address of %s cannot be changed"
+msgstr ""
+
+msgctxt "#32067"
+msgid "Change address"
+msgstr ""
+
+msgctxt "#32068"
+msgid "Restore address"
+msgstr ""
+
+msgctxt "#32069"
+msgid "Go to the movie"
+msgstr ""
+
+msgctxt "#32070"
+msgid "Go to the TV series"
+msgstr ""
+
+msgctxt "#32071"
+msgid "Mark as not watched"
+msgstr ""
+
+msgctxt "#32072"
+msgid "Mark as watched"
+msgstr ""
+
+msgctxt "#32073"
+msgid "Mark as not watched up to here"
+msgstr ""
+
+msgctxt "#32074"
+msgid "Mark as watched up to here"
+msgstr ""
+
+msgctxt "#32075"
+msgid "Remove from Continue watching"
+msgstr ""
+
+msgctxt "#32076"
+msgid "Remove from Recently watched"
+msgstr ""
+
+msgctxt "#32077"
+msgid "Rearrange favorite"
+msgstr ""
+
+msgctxt "#32078"
+msgid "Swap movies and series"
+msgstr ""
+
+msgctxt "#32079"
+msgid "Trailers need the YouTube add-on. Install it?"
+msgstr ""
+
+msgctxt "#32080"
+msgid "Backend not reachable: %s"
+msgstr ""
+
+msgctxt "#32081"
+msgid "Invalid address"
+msgstr ""
+
+msgctxt "#32082"
+msgid "The chosen DNS does not answer, keeping the previous one"
+msgstr ""
+
+msgctxt "#32083"
+msgid "No server available"
+msgstr ""
+
+msgctxt "#32084"
+msgid "Next episode in %ds"
+msgstr ""
+
+msgctxt "#32085"
+msgid "Next episode ready"
+msgstr ""
+
+msgctxt "#32086"
+msgid "Movies"
+msgstr ""
+
+msgctxt "#32087"
+msgid "Movie"
+msgstr ""
+
+msgctxt "#32088"
+msgid "Address of %s"
+msgstr ""
+
+msgctxt "#32089"
+msgid "Address: %s"
+msgstr ""
+
+msgctxt "#32090"
+msgid "not reachable"
+msgstr ""
+
+msgctxt "#32091"
+msgid "Trailer"
+msgstr ""
+
+msgctxt "#32092"
+msgid "Up next"
+msgstr ""
+
+msgctxt "#32093"
+msgid "Play now"
+msgstr ""
+
+msgctxt "#32094"
+msgid "Hide"
+msgstr ""

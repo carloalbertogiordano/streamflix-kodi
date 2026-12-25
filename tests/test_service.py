@@ -14,7 +14,10 @@ sys.modules["xbmcgui"].WindowXMLDialog = type("Dialog", (), {
 addon = sys.modules["xbmcaddon"].Addon.return_value
 addon.getSettingBool.return_value = True
 addon.getSettingInt.return_value = 3
-sys.modules["xbmcvfs"].translatePath.return_value = tempfile.mkdtemp()
+profile = tempfile.mkdtemp()
+sys.modules["xbmcaddon"].Addon.return_value.getAddonInfo.side_effect = lambda name: name
+sys.modules["xbmcvfs"].translatePath.side_effect = lambda name: profile if name == "profile" else str(
+    Path(__file__).parent.parent / "plugin.video.streamflix")
 sys.path.insert(0, str(Path(__file__).parent.parent / "plugin.video.streamflix"))
 import backend
 import playback

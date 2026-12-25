@@ -13,6 +13,7 @@ It remembers your provider, what you were watching and your favorites, and it up
 - [Updates](#updates)
 - [Troubleshooting](#troubleshooting)
 - [Your data](#your-data)
+- [Translations](#translations)
 - [Development](#development)
 - [License](#license)
 
@@ -29,7 +30,8 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Audio tracks and subtitles chosen from Kodi's normal player menus
 - DNS over HTTPS, and a way to change a provider's address when its site moves
 
-The interface is currently in Italian.
+The interface follows Kodi's language: Italian if Kodi is in Italian, English otherwise.
+[Translations](#translations) are welcome.
 
 ## Requirements
 
@@ -202,6 +204,24 @@ Everything stays on the device, in `~/.kodi/userdata/addon_data/plugin.video.str
 To back up, close Kodi and copy that folder. The backend accepts connections only from the device itself. It contacts the
 providers, their video servers, TMDb and the DNS server you chose.
 
+## Translations
+
+The texts are in `plugin.video.streamflix/resources/language/`, one folder per language. To add yours:
+
+1. Copy the folder `resource.language.en_gb` and give it your language's code, for example `resource.language.es_es`.
+   Use the same code as Kodi's own language add-on.
+2. In its `strings.po`, change the `Language` line, then write each translation between the quotes of `msgstr`:
+
+       msgctxt "#32006"
+       msgid "Profile"
+       msgstr "Perfil"
+
+   Leave `msgctxt` and `msgid` as they are, and keep `%s` and `%d`: they become a name or a number.
+   A text left empty is shown in English.
+3. Run `python3 tests/test_translations.py`, which finds the most common mistakes, and open a pull request.
+
+To add a text to the code, write it in English inside `tr("...")`, then add it with a new number to the English and Italian files.
+
 ## Development
 
 | Path | Content |
@@ -211,7 +231,7 @@ providers, their video servers, TMDb and the DNS server you chose.
 | `plugin.video.streamflix/backend.py` | Talks to the backend |
 | `plugin.video.streamflix/store.py`, `profiles.py` | What is remembered |
 | `backend/` | The StreamFlix Desktop commit in use, the changes made to it, and how to build it |
-| `tools/` | Generators for window layouts, settings and the Kodi repository |
+| `tools/` | Generators for the window layouts and the Kodi repository |
 
 Run the tests, which need only Python:
 
@@ -223,9 +243,8 @@ Build the package, which needs git and a JDK 17:
     backend/check.sh     # starts it and checks that it answers
     ./build.sh           # dist/plugin.video.streamflix-<version>.zip
 
-The layouts, icons and settings page are generated, so change the generators and run them again.
-`tools/make_strings.py` needs only Python. `tools/make_skin.py` also needs Pillow, `rsvg-convert` and a copy of StreamFlix in
-`streamflix/`.
+The window layouts and icons are generated: change `tools/make_skin.py` and run it again. It needs Pillow, `rsvg-convert` and
+a copy of StreamFlix in `streamflix/`.
 
 ### Releases
 

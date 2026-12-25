@@ -24,6 +24,20 @@ BASE = "http://127.0.0.1:%d" % PORT
 HOME_CACHE_SECONDS = 1800
 
 
+def text_ids():
+    path = os.path.join(PATH, "resources/language/resource.language.en_gb/strings.po")
+    with open(path, encoding="utf-8") as file:
+        return {text: int(id) for id, text in re.findall(r'msgctxt "#(\d+)"\nmsgid "(.*)"', file.read())}
+
+
+TEXTS = text_ids()
+
+
+def tr(text):
+    """An English text from strings.po in Kodi's language, or as it is if nobody translated it yet."""
+    return ADDON.getLocalizedString(TEXTS[text])
+
+
 class BackendError(Exception):
     pass
 
@@ -48,7 +62,7 @@ def api(path, body=None, **params):
             # Right after Kodi starts the backend is still booting.
             refused = isinstance(e.reason, ConnectionRefusedError)
             if not refused or time.time() > deadline or monitor.waitForAbort(0.5):
-                raise BackendError("Backend non raggiungibile: %s" % e.reason)
+                raise BackendError(tr("Backend not reachable: %s") % e.reason)
         except (OSError, ValueError) as e:
             raise BackendError(str(e))
 
@@ -117,7 +131,7 @@ def set_address(provider, url=None):
     body = {"provider": provider, "reset": True} if url is None else {"provider": provider, "url": url}
     result = api("settings/provider-url", body)
     if not result["success"]:
-        raise BackendError("Indirizzo non valido")
+        raise BackendError(tr("Invalid address"))
     if os.path.exists(home_cache(provider)):
         os.remove(home_cache(provider))
     return result
@@ -128,7 +142,7 @@ def set_dns(provider, url):
     try:
         api("settings/dns", {"url": url})
     except BackendError:
-        raise BackendError("Il DNS scelto non risponde, resta quello di prima")
+        raise BackendError(tr("The chosen DNS does not answer, keeping the previous one"))
     if provider and os.path.exists(home_cache(provider)):
         os.remove(home_cache(provider))
 
@@ -168,7 +182,7 @@ def resolve(provider, show, video):
         body.update(seasonNumber=video["season"], episodeId=video["episode_id"], episodeNumber=video["number"])
     stream = api("stream", body)
     if not stream["success"]:
-        raise BackendError(stream.get("error") or "Nessun server disponibile")
+        raise BackendError(stream.get("error") or tr("No server available"))
     url = urljoin(BASE, stream["manifestUrl"])
     hls = stream["type"] == "hls"
     subtitles = [urljoin(BASE, s["url"]) for s in stream["subtitles"]]

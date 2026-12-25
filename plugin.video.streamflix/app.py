@@ -8,6 +8,7 @@ import xbmcgui
 
 import backend
 import playback
+from backend import tr
 from playback import episode_title
 from profiles import COLORS, NAME_LENGTH, Profiles
 from store import Store, episode, movie
@@ -18,7 +19,7 @@ RUNNING = "streamflix.running"
 HERO_SECONDS = 8
 
 DNS = [  # StreamFlix's own list.
-    ("DNS di sistema", ""),
+    (tr("System DNS"), ""),
     ("Google", "https://dns.google/dns-query"),
     ("Cloudflare", "https://cloudflare-dns.com/dns-query"),
     ("OpenDNS", "https://doh.opendns.com/dns-query"),
@@ -30,19 +31,19 @@ DNS = [  # StreamFlix's own list.
 ]
 
 SECTIONS = [
-    ("profile", "Profilo", ""),
-    ("provider", "Cambia provider", ""),
-    ("search", "Cerca", "ic_menu_search.png"),
-    ("home", "Home", "ic_menu_home.png"),
-    ("movies", "Film", "ic_menu_movie.png"),
-    ("tvshows", "Serie TV", "ic_menu_tv.png"),
-    ("favorites", "Preferiti", "ic_favorite_enable.png"),
-    ("settings", "Impostazioni", "ic_menu_settings.png"),
+    ("profile", tr("Profile"), ""),
+    ("provider", tr("Change provider"), ""),
+    ("search", tr("Search"), "ic_menu_search.png"),
+    ("home", tr("Home"), "ic_menu_home.png"),
+    ("movies", tr("Movies"), "ic_menu_movie.png"),
+    ("tvshows", tr("TV series"), "ic_menu_tv.png"),
+    ("favorites", tr("Favorites"), "ic_favorite_enable.png"),
+    ("settings", tr("Settings"), "ic_menu_settings.png"),
 ]
 
 
 def meta(show):
-    parts = ["Film" if show["type"] == "movie" else "Serie TV", (show.get("released") or "")[:4]]
+    parts = [tr("Movie") if show["type"] == "movie" else tr("TV series"), (show.get("released") or "")[:4]]
     if show.get("runtime"):
         parts.append("%d min" % show["runtime"])
     if show.get("rating"):
@@ -83,7 +84,7 @@ class App(xbmcgui.WindowXML):
     def start(self):
         self.lock = threading.RLock()
         self.closed = threading.Event()
-        self.profiles = Profiles(backend.PROFILE)
+        self.profiles = Profiles(backend.PROFILE, tr("Default"))
         self.open_profile()
         self.providers = []
         self.player = xbmc.Player()
@@ -169,7 +170,7 @@ class App(xbmcgui.WindowXML):
                 error = str(e)
             except Exception:
                 xbmc.log("StreamFlix: " + traceback.format_exc(), xbmc.LOGERROR)
-                error = "Errore imprevisto"
+                error = tr("Unexpected error")
             with self.lock:
                 if token is not self.token or self.closed.is_set():
                     return
@@ -221,17 +222,17 @@ class App(xbmcgui.WindowXML):
         elif section == "settings":
             self.settings()
         elif not self.provider:
-            self.notify("Scegli prima un provider")
+            self.notify(tr("Choose a provider first"))
         elif section == "home":
             self.load(lambda: backend.home(self.provider), self.on_home)
         elif section == "favorites":
             self.push({"view": "home", "section": section, "hero": [], "favorites": True}, reset=True)
         elif section == "search":
-            query = xbmcgui.Dialog().input("Cerca")
+            query = xbmcgui.Dialog().input(tr("Search"))
             if query:
                 self.load(lambda: backend.api("search", provider=self.provider, q=query),
                           lambda shows: self.push({"view": "grid", "section": section, "shows": shows,
-                                                   "title": "Risultati per “%s”" % query}, reset=True))
+                                                   "title": tr("Results for “%s”") % query}, reset=True))
         else:
             title = dict((s[0], s[1]) for s in SECTIONS)[section]
             self.load(lambda: backend.api(section, provider=self.provider, page=1),
@@ -260,7 +261,7 @@ class App(xbmcgui.WindowXML):
 
     def choose_profile(self, position):
         if position == len(self.profiles.all):
-            name = xbmcgui.Dialog().input("Nuovo profilo").strip()
+            name = xbmcgui.Dialog().input(tr("New profile")).strip()
             if name:
                 self.profiles.create(name)
                 self.draw()
@@ -277,20 +278,20 @@ class App(xbmcgui.WindowXML):
         if position == len(self.profiles.all):
             return
         profile = self.profiles.all[position]
-        labels = ["Passa a questo profilo", "Rinomina", "Cambia colore", "Elimina"]
+        labels = [tr("Switch to this profile"), tr("Rename"), tr("Change color"), tr("Delete")]
         picked = xbmcgui.Dialog().contextmenu(labels if len(self.profiles.all) > 1 else labels[:-1])
         if picked == 0:
             self.switch_profile(profile["id"])
         elif picked == 1:
-            name = xbmcgui.Dialog().input("Rinomina profilo", profile["name"]).strip()
+            name = xbmcgui.Dialog().input(tr("Rename profile"), profile["name"]).strip()
             if name:
                 profile["name"] = name[:NAME_LENGTH]
         elif picked == 2:
-            color = xbmcgui.Dialog().select("Colore profilo", ["[COLOR %s]██████[/COLOR]" % c for c in COLORS],
+            color = xbmcgui.Dialog().select(tr("Profile color"), ["[COLOR %s]██████[/COLOR]" % c for c in COLORS],
                                             preselect=COLORS.index(profile["color"]))
             if color >= 0:
                 profile["color"] = COLORS[color]
-        elif picked == 3 and xbmcgui.Dialog().yesno("Elimina profilo", "Sei sicuro di voler eliminare “%s”?" % profile["name"]):
+        elif picked == 3 and xbmcgui.Dialog().yesno(tr("Delete profile"), tr("Are you sure you want to delete “%s”?") % profile["name"]):
             was_active = profile["id"] == self.profiles.active
             self.profiles.delete(profile)
             if was_active:
@@ -301,9 +302,9 @@ class App(xbmcgui.WindowXML):
             self.restore()
 
     def draw_profiles(self):
-        self.setProperty("title", "Chi sta guardando?")
+        self.setProperty("title", tr("Who is watching?"))
         items = []
-        for name, color in [(p["name"], p["color"]) for p in self.profiles.all] + [("Aggiungi profilo", "FF404040")]:
+        for name, color in [(p["name"], p["color"]) for p in self.profiles.all] + [(tr("Add profile"), "FF404040")]:
             item = xbmcgui.ListItem(name, "+" if color == "FF404040" else name[0].upper(), offscreen=True)
             item.setProperty("color", color)
             items.append(item)
@@ -403,27 +404,27 @@ class App(xbmcgui.WindowXML):
         if page["hero"]:
             self.show_hero(self.hero)
         self.fill_rows([
-            ("Continua a guardare", watching),
-            ("Guardati di recente", recent),
-            ("Film preferiti", [c for c in favorites if c.show["type"] == "movie"]),
-            ("Serie TV preferite", [c for c in favorites if c.show["type"] == "tv"]),
+            (tr("Continue watching"), watching),
+            (tr("Recently watched"), recent),
+            (tr("Favorite movies"), [c for c in favorites if c.show["type"] == "movie"]),
+            (tr("Favorite TV series"), [c for c in favorites if c.show["type"] == "tv"]),
         ] + page["rows"])
 
     @staticmethod
     def video_labels(show, video):
-        return (show["title"], "Film") if show["type"] == "movie" else (episode_info(video), show["title"])
+        return (show["title"], tr("Movie")) if show["type"] == "movie" else (episode_info(video), show["title"])
 
     def draw_favorites(self):
         shows = self.store.favorites(self.provider, self.store.pref("favorites_sort") or "manual")
         rows = [(title, type, [Card.of(s) for s in shows if s["type"] == type])
-                for title, type in (("Film preferiti", "movie"), ("Serie TV preferite", "tv"))]
+                for title, type in ((tr("Favorite movies"), "movie"), (tr("Favorite TV series"), "tv"))]
         if self.store.pref("favorites_reversed"):
             rows.reverse()
         moving = self.moving and self.moving[1]["type"]
         self.setProperty("hero.count", "")
         self.setProperty("background", "")
-        self.setProperty("empty", "" if shows else "Non hai ancora nessun preferito")
-        self.fill_rows([(title + ("  •  Elemento in spostamento, premi OK per confermare" if type == moving else ""), cards)
+        self.setProperty("empty", "" if shows else tr("You have no favorites yet"))
+        self.fill_rows([(title + ("  •  " + tr("Moving, press OK to confirm") if type == moving else ""), cards)
                         for title, type, cards in rows])
 
     def move_favorite(self, action):
@@ -448,9 +449,9 @@ class App(xbmcgui.WindowXML):
         self.getControl(id).selectItem(position)
 
     def sort_favorites(self):
-        labels = {"manual": "Ordine manuale", "recent": "Aggiunti di recente", "title_asc": "Titolo A–Z", "title_desc": "Titolo Z–A"}
+        labels = {"manual": tr("By hand"), "recent": tr("Recently added"), "title_asc": tr("Title A–Z"), "title_desc": tr("Title Z–A")}
         sorts = list(labels)
-        picked = xbmcgui.Dialog().select("Ordina preferiti", list(labels.values()),
+        picked = xbmcgui.Dialog().select(tr("Sort favorites"), list(labels.values()),
                                          preselect=sorts.index(self.store.pref("favorites_sort") or "manual"))
         if picked >= 0:
             self.store.set_pref("favorites_sort", sorts[picked])
@@ -481,9 +482,9 @@ class App(xbmcgui.WindowXML):
         self.setProperty("detail.plot", person.get("biography") or "")
         for name in ("genres", "watch", "progress", "trailer"):
             self.setProperty("detail." + name, "")
-        self.fill_rows([("Filmografia", [Card.of(s) for s in person["filmography"]])])
+        self.fill_rows([(tr("Filmography"), [Card.of(s) for s in person["filmography"]])])
         if not person["filmography"]:
-            self.setProperty("empty", "Nessun titolo disponibile")
+            self.setProperty("empty", tr("No titles available"))
 
     def draw_detail(self):
         page = self.page
@@ -497,17 +498,17 @@ class App(xbmcgui.WindowXML):
         self.setProperty("detail.meta", meta(show))
         self.setProperty("detail.genres", ", ".join(g["name"] for g in show.get("genres") or []))
         self.setProperty("detail.plot", show.get("overview") or "")
-        self.setProperty("detail.favorite", "Rimuovi dai preferiti" if (show["type"], show["id"]) in favorites else "Aggiungi ai preferiti")
+        self.setProperty("detail.favorite", tr("Remove from favorites") if (show["type"], show["id"]) in favorites else tr("Add to favorites"))
         self.setProperty("detail.trailer", "1" if backend.youtube_id(show.get("trailer")) else "")
         self.draw_watch()
         rows = []
         if show.get("seasons"):
-            rows.append(("Stagioni", [
-                Card(show, s.get("title") or "Stagione %d" % s["number"], season=s["number"]) for s in show["seasons"]]))
+            rows.append((tr("Seasons"), [
+                Card(show, s.get("title") or tr("Season %d") % s["number"], season=s["number"]) for s in show["seasons"]]))
         if show.get("cast"):
-            rows.append(("Cast", [person_card(p) for p in show["cast"]]))
+            rows.append((tr("Cast"), [person_card(p) for p in show["cast"]]))
         if show.get("recommendations"):
-            rows.append(("Ti potrebbe piacere", [Card.of(s) for s in show["recommendations"]]))
+            rows.append((tr("You may also like"), [Card.of(s) for s in show["recommendations"]]))
         self.fill_rows(rows)
 
     def draw_watch(self):
@@ -515,32 +516,32 @@ class App(xbmcgui.WindowXML):
         known = self.store.videos(self.provider, show)
         video = known.get((watch.video["season"], watch.video["number"])) if watch else None
         self.setProperty("detail.progress", progress(video))
-        text = "Riprendi" if progress(video) else "Guarda"
+        text = tr("Resume") if progress(video) else tr("Watch")
         if not watch:
-            text = "Nessun episodio"
+            text = tr("No episodes")
         elif show["type"] == "tv":
             text += " S%d E%d" % (watch.video["season"], watch.video["number"])
-        elif text == "Guarda":
-            text = "Guarda ora"
+        elif text == tr("Watch"):
+            text = tr("Watch now")
         self.setProperty("detail.watch", text)
         self.getControl(WATCH_BUTTON).setEnabled(watch is not None)
 
     def draw_season(self):
         page = self.page
         show, season = page["show"], page["season"]
-        self.setProperty("title", "%s  •  Stagione %d" % (show["title"], season))
+        self.setProperty("title", "%s  •  %s" % (show["title"], tr("Season %d") % season))
         self.fill(EPISODES, [
-            Card(show, episode_title(episode(season, e)), "Episodio %d" % e["number"],
+            Card(show, episode_title(episode(season, e)), tr("Episode %d") % e["number"],
                  video=episode(season, e), poster=e.get("poster") or show.get("banner"), plot=e.get("overview") or "")
             for e in page["episodes"]])
         if not page["episodes"]:
-            self.setProperty("empty", "Nessun episodio disponibile")
+            self.setProperty("empty", tr("No episodes available"))
 
     def draw_grid(self):
         page = self.page
         self.fill(GRID, [Card.of(s) for s in page["shows"]])
         if not page["shows"]:
-            self.setProperty("empty", "Nessun risultato")
+            self.setProperty("empty", tr("No results"))
 
     def load_more(self):
         page = self.page
@@ -572,7 +573,7 @@ class App(xbmcgui.WindowXML):
         threading.Thread(target=run, daemon=True).start()
 
     def draw_providers(self):
-        self.setProperty("title", "Scegli un provider")
+        self.setProperty("title", tr("Choose a provider"))
         items = []
         for p in self.providers:
             item = xbmcgui.ListItem(p["name"], p["language"], offscreen=True)
@@ -703,15 +704,15 @@ class App(xbmcgui.WindowXML):
 
     def settings(self):
         choices = [
-            ("Riproduzione e contenuti", self.kodi_settings),
-            ("Cancella cronologia Guardati di recente", self.clear_recent),
+            (tr("Playback and content"), self.kodi_settings),
+            (tr("Clear Recently watched history"), self.clear_recent),
             ("DNS over HTTPS (DoH)", lambda: self.load(lambda: backend.api("settings/dns"), self.dns)),
-            ("API Key TMDb personalizzata", self.tmdb_key),
+            (tr("Custom TMDb API key"), self.tmdb_key),
         ]
         if self.provider:
-            choices.append(("Dominio di " + self.provider, lambda: self.load(
+            choices.append((tr("Address of %s") % self.provider, lambda: self.load(
                 lambda: backend.api("settings/provider-url", provider=self.provider), self.address)))
-        picked = xbmcgui.Dialog().select("Impostazioni", [c[0] for c in choices])
+        picked = xbmcgui.Dialog().select(tr("Settings"), [c[0] for c in choices])
         if picked >= 0:
             choices[picked][1]()
 
@@ -720,22 +721,22 @@ class App(xbmcgui.WindowXML):
         self.restore()
 
     def clear_recent(self):
-        if xbmcgui.Dialog().yesno("StreamFlix", "Sei sicuro di voler cancellare tutta la cronologia dei Guardati di recente?"):
+        if xbmcgui.Dialog().yesno("StreamFlix", tr("Are you sure you want to clear all the Recently watched history?")):
             self.store.forget_played(self.provider)
             self.restore()
 
     def tmdb_key(self):
         def ask(state):
             custom = state["hasCustomKey"]
-            if custom and xbmcgui.Dialog().yesno("API Key TMDb", "Stai usando una API Key personalizzata.",
-                                                 nolabel="Cambia", yeslabel="Usa quella predefinita"):
+            if custom and xbmcgui.Dialog().yesno(tr("TMDb API key"), tr("You are using a custom API key."),
+                                                 nolabel=tr("Change"), yeslabel=tr("Use the built-in one")):
                 key = ""
             else:
-                key = xbmcgui.Dialog().input("API Key TMDb").strip()
+                key = xbmcgui.Dialog().input(tr("TMDb API key")).strip()
                 if not key:
                     return
             self.load(lambda: backend.api("settings/tmdb-key", {"apiKey": key}), lambda _: self.inform(
-                "API Key aggiornata correttamente" if key else "API Key di default in uso"))
+                tr("API key updated") if key else tr("Using the built-in API key")))
 
         self.load(lambda: backend.api("settings/tmdb-key"), ask)
 
@@ -749,14 +750,14 @@ class App(xbmcgui.WindowXML):
     def address(self, info):
         provider = self.provider
         if not info["editable"]:
-            return self.inform("Il dominio di %s non si può cambiare" % provider)
-        choices = ["Cambia dominio"] + (["Ripristina dominio"] if info["customHost"] else [])
-        picked = xbmcgui.Dialog().select("Dominio: " + info["effectiveHost"], choices)
-        url = xbmcgui.Dialog().input("Dominio di " + provider, info["effectiveHost"]).strip() if picked == 0 else None
+            return self.inform(tr("The address of %s cannot be changed") % provider)
+        choices = [tr("Change address")] + ([tr("Restore address")] if info["customHost"] else [])
+        picked = xbmcgui.Dialog().select(tr("Address: %s") % info["effectiveHost"], choices)
+        url = xbmcgui.Dialog().input(tr("Address of %s") % provider, info["effectiveHost"]).strip() if picked == 0 else None
         if picked == 1 or url and url != info["effectiveHost"]:
             def done(result):
-                self.inform("Dominio di %s: %s%s" % (provider, result["info"]["effectiveHost"],
-                                                     " (non raggiungibile)" if result.get("reachable") is False else ""))
+                self.inform("%s: %s%s" % (provider, result["info"]["effectiveHost"],
+                                                     " (%s)" % tr("not reachable") if result.get("reachable") is False else ""))
                 self.open_section("home")
 
             self.load(lambda: backend.set_address(provider, url), done)
@@ -786,21 +787,21 @@ class App(xbmcgui.WindowXML):
         watched = bool(state and state["watched_at"])
         choices = []
         if card.video and page["view"] == "home":
-            choices.append(("Vai al film" if is_movie else "Vai alla serie TV", lambda: self.open(Card.of(show))))
+            choices.append((tr("Go to the movie") if is_movie else tr("Go to the TV series"), lambda: self.open(Card.of(show))))
         if is_movie or not video:
             favorite = (show["type"], show["id"]) in self.store.badges(provider)[0]
-            choices.append(("Rimuovi dai preferiti" if favorite else "Aggiungi ai preferiti",
+            choices.append((tr("Remove from favorites") if favorite else tr("Add to favorites"),
                             lambda: self.change(lambda: self.store.toggle_favorite(provider, show))))
         if video:
-            choices.append(("Segna come non visto" if watched else "Segna come visto",
+            choices.append((tr("Mark as not watched") if watched else tr("Mark as watched"),
                             lambda: self.change(lambda: self.store.mark(provider, show, [video], not watched))))
         if video and not is_movie:
-            choices.append(("Segna come non visto fino a qui" if watched else "Segna come visto fino a qui",
+            choices.append((tr("Mark as not watched up to here") if watched else tr("Mark as watched up to here"),
                             lambda: self.change(lambda: self.mark_until(show, video, not watched))))
         if any(v["engaged_at"] for v in known.values()):
-            choices.append(("Rimuovi da Continua a guardare", lambda: self.change(lambda: self.store.forget(provider, show))))
+            choices.append((tr("Remove from Continue watching"), lambda: self.change(lambda: self.store.forget(provider, show))))
         if card.recent:
-            choices.append(("Rimuovi da Guardati di recente",
+            choices.append((tr("Remove from Recently watched"),
                             lambda: self.change(lambda: self.store.forget_played(provider, show))))
         if page.get("favorites"):
             def move():
@@ -814,8 +815,8 @@ class App(xbmcgui.WindowXML):
                 self.restore()
 
             if (self.store.pref("favorites_sort") or "manual") == "manual":
-                choices.append(("Riordina preferito", move))
-            choices += [("Ordina preferiti", self.sort_favorites), ("Scambia film e serie TV", reverse)]
+                choices.append((tr("Rearrange favorite"), move))
+            choices += [(tr("Sort favorites"), self.sort_favorites), (tr("Swap movies and series"), reverse)]
         picked = xbmcgui.Dialog().contextmenu([c[0] for c in choices])
         if picked >= 0:
             choices[picked][1]()
@@ -835,7 +836,7 @@ class App(xbmcgui.WindowXML):
 
     def play_trailer(self, url):
         if not xbmc.getCondVisibility("System.AddonIsEnabled(plugin.video.youtube)"):
-            if xbmcgui.Dialog().yesno("StreamFlix", "Per i trailer serve l'addon YouTube. Installarlo?"):
+            if xbmcgui.Dialog().yesno("StreamFlix", tr("Trailers need the YouTube add-on. Install it?")):
                 xbmc.executebuiltin("InstallAddon(plugin.video.youtube)")
             return
         self.remember_focus()
