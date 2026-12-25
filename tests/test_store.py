@@ -65,4 +65,16 @@ assert len(favorite) == 1 and favorite[0]["poster"] == "p", "progress must keep 
 assert s.badges("P") == ({("movie", "1")}, {"1"}, {})
 s.toggle_favorite("P", FILM)
 assert s.favorites("P") == []
+
+films = [dict(FILM, id=str(n), title=t) for n, t in ((1, "beta"), (2, "Alfa"), (3, "Gamma"))]
+for film in films:
+    s.toggle_favorite("F", film)
+s.toggle_favorite("F", SHOW)
+order = lambda sort: "".join(f["title"][0].lower() for f in s.favorites("F", sort) if f["type"] == "movie")
+assert (order("recent"), order("title_asc"), order("title_desc"), order("manual")) == ("gab", "abg", "gba", "gab")
+s.move_favorite("F", films[2], 2)
+assert (order("manual"), order("recent")) == ("abg", "gab")
+s.toggle_favorite("F", films[1])
+s.toggle_favorite("F", films[1])
+assert order("manual") == "bga", "added again, it goes last"
 print("ok")

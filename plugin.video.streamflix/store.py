@@ -21,7 +21,13 @@ CREATE TABLE IF NOT EXISTS videos (
 """
 
 # To "shows", after version 0.2.0. "played" is the last video started, as JSON.
-ADDED_COLUMNS = [("played_at", "REAL"), ("played", "TEXT")]
+ADDED_COLUMNS = [("played_at", "REAL"), ("played", "TEXT"), ("favorite_rank", "INTEGER")]
+SORTS = {  # StreamFlix's names. By hand, new favorites go last.
+    "manual": "favorite_rank IS NULL, favorite_rank, favorite_at DESC",
+    "recent": "favorite_at DESC",
+    "title_asc": "title COLLATE NOCASE",
+    "title_desc": "title COLLATE NOCASE DESC",
+}
 RECENT = 10  # Movies, and as many series. StreamFlix's own limit.
 
 
@@ -86,7 +92,7 @@ class Store:
         with self._open() as db:
             self._save_show(db, provider, show)
             db.execute(
-                """UPDATE shows SET favorite_at = CASE WHEN favorite_at IS NULL THEN ? END
+                """UPDATE shows SET favorite_at = CASE WHEN favorite_at IS NULL THEN ? END, favorite_rank = NULL
                    WHERE provider = ? AND type = ? AND id = ?""",
                 (time.time(), provider, show["type"], show["id"]),
             )
@@ -111,12 +117,21 @@ class Store:
             db.execute("UPDATE shows SET played_at = NULL WHERE provider = ?" + (" AND type = ? AND id = ?" if show else ""),
                        (provider, show["type"], show["id"]) if show else (provider,))
 
-    def favorites(self, provider):
+    def favorites(self, provider, sort="recent"):
         with self._open() as db:
             rows = db.execute(
-                "SELECT * FROM shows WHERE provider = ? AND favorite_at IS NOT NULL ORDER BY favorite_at DESC", (provider,)
+                "SELECT * FROM shows WHERE provider = ? AND favorite_at IS NOT NULL ORDER BY " + SORTS[sort], (provider,)
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def move_favorite(self, provider, show, position):
+        """Puts a favorite at `position` among those of its type."""
+        ids = [s["id"] for s in self.favorites(provider, "manual") if s["type"] == show["type"]]
+        ids.remove(show["id"])
+        ids.insert(position, show["id"])
+        with self._open() as db:
+            db.executemany("UPDATE shows SET favorite_rank = ? WHERE provider = ? AND type = ? AND id = ?",
+                           [(rank, provider, show["type"], id) for rank, id in enumerate(ids)])
 
     def progress(self, provider, show, video, position, duration):
         """Returns True once the video counts as watched."""

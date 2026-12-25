@@ -76,6 +76,7 @@ class App(xbmcgui.WindowXML):
         self.cards = {}  # Cards shown by each list, by control id.
         self.hero = 0
         self.token = None
+        self.moving = None  # (list id, show) while a favorite is being moved.
         self.ready = False
         self.doModal()
         self.closed.set()
@@ -99,6 +100,8 @@ class App(xbmcgui.WindowXML):
     def onAction(self, action):
         with self.lock:
             id = action.getId()
+            if self.moving and self.move_favorite(id):
+                return
             if id in (xbmcgui.ACTION_NAV_BACK, xbmcgui.ACTION_PREVIOUS_MENU):
                 self.back()
             elif id == xbmcgui.ACTION_CONTEXT_MENU:
@@ -110,7 +113,9 @@ class App(xbmcgui.WindowXML):
 
     def onClick(self, id):
         with self.lock:
-            if id == SIDEBAR:
+            if self.moving:
+                self.end_moving()
+            elif id == SIDEBAR:
                 self.open_section(SECTIONS[self.getControl(id).getSelectedPosition()][0])
             elif id == HERO_BUTTON:
                 self.open(Card.of(self.page["hero"][self.hero]))
@@ -195,7 +200,7 @@ class App(xbmcgui.WindowXML):
         elif section == "home":
             self.load(lambda: backend.home(self.provider), self.on_home)
         elif section == "favorites":
-            self.push({"view": "grid", "section": section, "title": "Preferiti", "favorites": True}, reset=True)
+            self.push({"view": "home", "section": section, "hero": [], "favorites": True}, reset=True)
         elif section == "search":
             query = xbmcgui.Dialog().input("Cerca")
             if query:
@@ -299,6 +304,8 @@ class App(xbmcgui.WindowXML):
 
     def draw_home(self):
         page = self.page
+        if page.get("favorites"):
+            return self.draw_favorites()
         watching = [Card(show, *self.video_labels(show, video), video=video)
                     for show, video in self.store.continue_watching(self.provider)]
         recent = [Card(show, *self.video_labels(show, video), recent=True)
@@ -320,6 +327,49 @@ class App(xbmcgui.WindowXML):
     @staticmethod
     def video_labels(show, video):
         return (show["title"], "Film") if show["type"] == "movie" else (episode_info(video), show["title"])
+
+    def draw_favorites(self):
+        shows = self.store.favorites(self.provider, self.store.pref("favorites_sort") or "manual")
+        rows = [(title, type, [Card.of(s) for s in shows if s["type"] == type])
+                for title, type in (("Film preferiti", "movie"), ("Serie TV preferite", "tv"))]
+        if self.store.pref("favorites_reversed"):
+            rows.reverse()
+        moving = self.moving and self.moving[1]["type"]
+        self.setProperty("hero.count", "")
+        self.setProperty("background", "")
+        self.setProperty("empty", "" if shows else "Non hai ancora nessun preferito")
+        self.fill_rows([(title + ("  •  Elemento in spostamento, premi OK per confermare" if type == moving else ""), cards)
+                        for title, type, cards in rows])
+
+    def move_favorite(self, action):
+        """The list has already moved the cursor: bring the favorite there. Returns True if the action was used."""
+        id, show = self.moving
+        ended = action in (xbmcgui.ACTION_NAV_BACK, xbmcgui.ACTION_PREVIOUS_MENU)
+        if self.getFocusId() != id or ended:
+            self.end_moving()
+            return ended
+        position = self.getControl(id).getSelectedPosition()
+        if action in (xbmcgui.ACTION_MOVE_LEFT, xbmcgui.ACTION_MOVE_RIGHT):
+            self.store.move_favorite(self.provider, show, position)
+            self.draw_favorites()
+            self.getControl(id).selectItem(position)
+        return action != xbmcgui.ACTION_SELECT_ITEM
+
+    def end_moving(self):
+        id = self.moving[0]
+        position = self.getControl(id).getSelectedPosition()
+        self.moving = None
+        self.draw_favorites()
+        self.getControl(id).selectItem(position)
+
+    def sort_favorites(self):
+        labels = {"manual": "Ordine manuale", "recent": "Aggiunti di recente", "title_asc": "Titolo A–Z", "title_desc": "Titolo Z–A"}
+        sorts = list(labels)
+        picked = xbmcgui.Dialog().select("Ordina preferiti", list(labels.values()),
+                                         preselect=sorts.index(self.store.pref("favorites_sort") or "manual"))
+        if picked >= 0:
+            self.store.set_pref("favorites_sort", sorts[picked])
+            self.restore()
 
     def show_hero(self, index):
         self.hero = index % len(self.page["hero"])
@@ -403,10 +453,9 @@ class App(xbmcgui.WindowXML):
 
     def draw_grid(self):
         page = self.page
-        shows = self.store.favorites(self.provider) if page.get("favorites") else page["shows"]
-        self.fill(GRID, [Card.of(s) for s in shows])
-        if not shows:
-            self.setProperty("empty", "Non hai ancora preferiti" if page.get("favorites") else "Nessun risultato")
+        self.fill(GRID, [Card.of(s) for s in page["shows"]])
+        if not page["shows"]:
+            self.setProperty("empty", "Nessun risultato")
 
     def load_more(self):
         page = self.page
@@ -597,6 +646,20 @@ class App(xbmcgui.WindowXML):
         if card.recent:
             choices.append(("Rimuovi da Guardati di recente",
                             lambda: self.change(lambda: self.store.forget_played(provider, show))))
+        if page.get("favorites"):
+            def move():
+                position = self.getControl(id).getSelectedPosition()
+                self.moving = (id, show)
+                self.draw_favorites()
+                self.getControl(id).selectItem(position)
+
+            def reverse():
+                self.store.set_pref("favorites_reversed", "" if self.store.pref("favorites_reversed") else "1")
+                self.restore()
+
+            if (self.store.pref("favorites_sort") or "manual") == "manual":
+                choices.append(("Riordina preferito", move))
+            choices += [("Ordina preferiti", self.sort_favorites), ("Scambia film e serie TV", reverse)]
         picked = xbmcgui.Dialog().contextmenu([c[0] for c in choices])
         if picked >= 0:
             choices[picked][1]()
