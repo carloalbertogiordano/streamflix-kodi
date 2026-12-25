@@ -53,9 +53,13 @@ def api(path, body=None, **params):
             raise BackendError(str(e))
 
 
+def home_cache(provider):
+    return os.path.join(PROFILE, "home-%s.json" % quote(provider, safe=""))
+
+
 def home(provider):
     """Cached, so going back to the home page is instant."""
-    path = os.path.join(PROFILE, "home-%s.json" % quote(provider, safe=""))
+    path = home_cache(provider)
     try:
         if time.time() - os.path.getmtime(path) < HOME_CACHE_SECONDS:
             with open(path, encoding="utf-8") as f:
@@ -106,6 +110,17 @@ def playlist_subtitles(master):
     ]
     with ThreadPoolExecutor(8) as pool:
         return [p for p in pool.map(save, enumerate((t for t in tracks if "URI" in t), 1)) if p]
+
+
+def set_address(provider, url=None):
+    """Points a provider to its new site, or back to the built-in address. Returns the backend's answer."""
+    body = {"provider": provider, "reset": True} if url is None else {"provider": provider, "url": url}
+    result = api("settings/provider-url", body)
+    if not result["success"]:
+        raise BackendError("Indirizzo non valido")
+    if os.path.exists(home_cache(provider)):
+        os.remove(home_cache(provider))
+    return result
 
 
 def image(url):

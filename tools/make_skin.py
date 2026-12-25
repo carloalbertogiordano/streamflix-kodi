@@ -18,7 +18,7 @@ X = 150  # Left edge of the content, right of the sidebar.
 def textures():
     media = OUT / "media"
     media.mkdir(parents=True, exist_ok=True)
-    for name in ("ic_menu_search", "ic_menu_home", "ic_menu_movie", "ic_menu_tv", "ic_favorite_enable",
+    for name in ("ic_menu_search", "ic_menu_home", "ic_menu_movie", "ic_menu_tv", "ic_menu_settings", "ic_favorite_enable",
                  "ic_favorite_disable", "ic_watched", "ic_favorite_badge"):
         svg = (RES / "drawable" / (name + ".xml")).read_text()
         svg = re.sub(r"<group[^>]*>", '<g transform="translate(12 12) scale(0.68) translate(-12 -12)">', svg).replace("</group>", "</g>")

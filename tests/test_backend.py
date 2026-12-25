@@ -54,4 +54,14 @@ assert "Ciao" in Path(subtitles[1]).read_text()
 for link in ("https://www.youtube.com/watch?v=FC6jFoYm3xs", "https://youtu.be/FC6jFoYm3xs?t=1", "https://www.youtube.com/embed/FC6jFoYm3xs"):
     assert backend.youtube_id(link) == "FC6jFoYm3xs"
 assert backend.youtube_id(None) is None and backend.youtube_id("https://example.com/a.mp4") is None
+
+Path(backend.home_cache("P")).write_text("[]")
+backend.api = lambda path, body: {"success": body.get("reset") or "." in body["url"]}
+try:
+    backend.set_address("P", "wrong")
+    raise AssertionError("must refuse")
+except backend.BackendError:
+    assert Path(backend.home_cache("P")).exists()
+backend.set_address("P", "example.org")
+assert not Path(backend.home_cache("P")).exists(), "the old site's home page must not be shown again"
 print("ok")

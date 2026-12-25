@@ -25,6 +25,7 @@ SECTIONS = [
     ("movies", "Film", "ic_menu_movie.png"),
     ("tvshows", "Serie TV", "ic_menu_tv.png"),
     ("favorites", "Preferiti", "ic_favorite_enable.png"),
+    ("settings", "Impostazioni", "ic_menu_settings.png"),
 ]
 
 
@@ -205,6 +206,8 @@ class App(xbmcgui.WindowXML):
             self.push({"view": "providers", "section": section})
         elif section == "profile":
             self.push({"view": "profiles", "section": section})
+        elif section == "settings":
+            self.settings()
         elif not self.provider:
             self.notify("Scegli prima un provider")
         elif section == "home":
@@ -683,6 +686,63 @@ class App(xbmcgui.WindowXML):
         cards = self.cards.get(id)
         position = self.getControl(id).getSelectedPosition() if cards else -1
         return cards[position] if cards and 0 <= position < len(cards) else None
+
+    # Settings
+
+    def settings(self):
+        choices = [
+            ("Riproduzione e contenuti", self.kodi_settings),
+            ("Cancella cronologia Guardati di recente", self.clear_recent),
+            ("API Key TMDb personalizzata", self.tmdb_key),
+        ]
+        if self.provider:
+            choices.append(("Dominio di " + self.provider, lambda: self.load(
+                lambda: backend.api("settings/provider-url", provider=self.provider), self.address)))
+        picked = xbmcgui.Dialog().select("Impostazioni", [c[0] for c in choices])
+        if picked >= 0:
+            choices[picked][1]()
+
+    def kodi_settings(self):
+        backend.ADDON.openSettings()
+        self.restore()
+
+    def clear_recent(self):
+        if xbmcgui.Dialog().yesno("StreamFlix", "Sei sicuro di voler cancellare tutta la cronologia dei Guardati di recente?"):
+            self.store.forget_played(self.provider)
+            self.restore()
+
+    def tmdb_key(self):
+        def ask(state):
+            custom = state["hasCustomKey"]
+            if custom and xbmcgui.Dialog().yesno("API Key TMDb", "Stai usando una API Key personalizzata.",
+                                                 nolabel="Cambia", yeslabel="Usa quella predefinita"):
+                key = ""
+            else:
+                key = xbmcgui.Dialog().input("API Key TMDb").strip()
+                if not key:
+                    return
+            self.load(lambda: backend.api("settings/tmdb-key", {"apiKey": key}), lambda _: self.inform(
+                "API Key aggiornata correttamente" if key else "API Key di default in uso"))
+
+        self.load(lambda: backend.api("settings/tmdb-key"), ask)
+
+    def address(self, info):
+        provider = self.provider
+        if not info["editable"]:
+            return self.inform("Il dominio di %s non si può cambiare" % provider)
+        choices = ["Cambia dominio"] + (["Ripristina dominio"] if info["customHost"] else [])
+        picked = xbmcgui.Dialog().select("Dominio: " + info["effectiveHost"], choices)
+        url = xbmcgui.Dialog().input("Dominio di " + provider, info["effectiveHost"]).strip() if picked == 0 else None
+        if picked == 1 or url and url != info["effectiveHost"]:
+            def done(result):
+                self.inform("Dominio di %s: %s%s" % (provider, result["info"]["effectiveHost"],
+                                                     " (non raggiungibile)" if result.get("reachable") is False else ""))
+                self.open_section("home")
+
+            self.load(lambda: backend.set_address(provider, url), done)
+
+    def inform(self, message):
+        xbmcgui.Dialog().notification("StreamFlix", message)
 
     # Options, like StreamFlix's long press
 
