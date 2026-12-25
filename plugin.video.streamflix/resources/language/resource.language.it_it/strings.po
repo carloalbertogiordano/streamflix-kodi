@@ -336,8 +336,8 @@ msgid "No server available"
 msgstr "Nessun server disponibile"
 
 msgctxt "#32084"
-msgid "Next episode in %ds"
-msgstr "Riproduzione del prossimo tra %ds"
+msgid "Starts in %ds"
+msgstr "Inizia tra %ds"
 
 msgctxt "#32085"
 msgid "Next episode ready"

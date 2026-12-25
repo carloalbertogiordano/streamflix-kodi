@@ -104,7 +104,7 @@ def card(w, poster_w, poster_h, texts, focused, aspect="scale"):
         image(24, poster_h - 20, poster_w - 32, 8, item("progress"), has("progress")),
     ] + texts
     if focused:
-        parts.append(image(2, 2, poster_w + 12, poster_h + 12, '<texture border="8">border.png</texture>'))
+        parts.append(image(2, 2, poster_w + 12, poster_h + 12, '<texture border="8">border.png</texture>', "<visible>Control.HasFocus(@id)</visible>"))
     return "".join(parts)
 
 
@@ -113,7 +113,7 @@ def container(kind, id, x, y, w, h, item_w, item_h, draw, nav, extra=""):
     return ('<control type="%s" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
             '<scrolltime tween="cubic" easing="out">250</scrolltime><preloaditems>2</preloaditems>%s%s'
             '<itemlayout %s>%s</itemlayout><focusedlayout %s>%s</focusedlayout></control>'
-            % (kind, id, x, y, w, h, extra, nav, size, draw(False), size, draw(True)))
+            % (kind, id, x, y, w, h, extra, nav, size, draw(False), size, draw(True).replace("@id", str(id))))
 
 
 def nav(left=10, right=None, up=None, down=None):
@@ -131,7 +131,7 @@ def episode_card(focused):
     return card(660, 640, 360, [
         label(8, 384, 640, 36, "$INFO[ListItem.Label2]", "font27", "B3FFFFFF", "<align>center</align>"),
         label(8, 422, 640, 44, "$INFO[ListItem.Label]", "font32", extra="<align>center</align>"),
-        textbox(20, 476, 620, 160, item("plot"), "font25_title"),
+        textbox(20, 476, 620, 170, item("plot"), "font25_title"),
     ], focused)
 
 
@@ -150,7 +150,7 @@ def avatar(x, y, size, font):
 
 def profile_card(focused):
     return (avatar(8, 8, 266, "font60") + label(8, 288, 266, 40, "$INFO[ListItem.Label]", "font27", extra="<align>center</align>")
-            + (image(2, 2, 278, 278, '<texture border="8">border.png</texture>') if focused else ""))
+            + (image(2, 2, 278, 278, '<texture border="8">border.png</texture>', "<visible>Control.HasFocus(@id)</visible>") if focused else ""))
 
 
 def sidebar_item(focused):
@@ -246,7 +246,10 @@ def window():
         image(0, 0, 1920, 1080, "white.png", "<colordiffuse>FF181818</colordiffuse>"),
         '<control type="group"><visible>String.IsEqual(Window.Property(view),home) | String.IsEqual(Window.Property(view),detail) | String.IsEqual(Window.Property(view),season)</visible>'
         + image(0, 0, 1920, 1080, '<texture background="true">%s</texture>' % prop("background"), "<aspectratio>scale</aspectratio><fadetime>400</fadetime>")
-        + image(0, 0, 1920, 1080, "gradient.png") + "</control>",
+        + image(0, 0, 1920, 1080, "gradient.png")
+        # Details cover the whole width, so the picture has to be darker than behind the hero.
+        + image(0, 0, 1920, 1080, "white.png", "<colordiffuse>B8181818</colordiffuse><visible>!String.IsEqual(Window.Property(view),home)</visible>")
+        + "</control>",
         page(),
         view("grid", heading + container("panel", 400, X - 8, 130, 1730, 950, 286, 530, poster_card, nav(), "<orientation>vertical</orientation>")),
         view("providers", heading + container("panel", 600, X - 8, 130, 1730, 950, 286, 300, provider_card, nav(), "<orientation>vertical</orientation>")),

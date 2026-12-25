@@ -336,7 +336,7 @@ msgid "No server available"
 msgstr ""
 
 msgctxt "#32084"
-msgid "Next episode in %ds"
+msgid "Starts in %ds"
 msgstr ""
 
 msgctxt "#32085"
