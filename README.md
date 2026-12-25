@@ -29,7 +29,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Audio tracks and subtitles chosen from Kodi's normal player menus
 - DNS over HTTPS, and a way to change a provider's address when its site moves
 
-The interface is currently in Italian. This guide uses English names: see [on-screen names](#on-screen-names).
+The interface is currently in Italian.
 
 ## Requirements
 
@@ -138,26 +138,6 @@ Profiles have no password.
 
 While a video plays, open Kodi's player menu and use the audio and subtitle settings. Kore can change them too.
 Rewind is ignored, because these streams freeze: to go back, use the seek bar or the skip-back key.
-
-### On-screen names
-
-| In this guide | On screen |
-|---|---|
-| Search, Movies, TV series | Cerca, Film, Serie TV |
-| Favorites, Settings | Preferiti, Impostazioni |
-| Continue watching, Recently watched | Continua a guardare, Guardati di recente |
-| Remove from Continue watching | Rimuovi da Continua a guardare |
-| Mark as watched, up to here | Segna come visto, fino a qui |
-| Play now, Hide | Riproduci ora, Nascondi |
-| Sort favorites, Rearrange favorite | Ordina preferiti, Riordina preferito |
-| Swap movies and series | Scambia film e serie TV |
-| Add profile | Aggiungi profilo |
-| Playback and content | Riproduzione e contenuti |
-| Clear Recently watched history | Cancella cronologia Guardati di recente |
-| Custom TMDb API key | API Key TMDb personalizzata |
-| Provider address, System DNS | Dominio di (provider), DNS di sistema |
-| Backend not reachable | Backend non raggiungibile |
-| No server available | Nessun server disponibile |
 
 ## Settings
 
