@@ -1,0 +1,80 @@
+name: Release
+
+# Every day: if StreamFlix Desktop has a new release, rebuild the backend and publish a new addon version.
+# Every push to main publishes too, so raise the version in addon.xml when the addon itself changes.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency: release
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs code downloaded from upstream, so it can only read this repository.
+  build:
+    runs-on: ubuntu-22.04 # Older system libraries, so the backend also runs on older systems.
+    outputs:
+      commit: ${{ steps.upstream.outputs.commit }}
+      version: ${{ steps.upstream.outputs.version }}
+      publish: ${{ steps.upstream.outputs.version != '' || github.event_name != 'schedule' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: upstream
+        name: Look for a new StreamFlix Desktop release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/MyLuxy/streamflix-desktop/releases/latest --jq .tag_name)
+          commit=$(gh api "repos/MyLuxy/streamflix-desktop/commits/$tag" --jq .sha)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$(python3 tools/bump.py "$commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - if: steps.upstream.outputs.version != '' || github.event_name != 'schedule'
+        name: Build and test
+        run: |
+          for test in tests/test_*.py; do python3 "$test"; done
+          backend/build.sh
+          backend/check.sh
+          ./build.sh
+          python3 tools/make_repo.py "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+      - if: steps.upstream.outputs.version != '' || github.event_name != 'schedule'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/repo
+
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.build.outputs.version != ''
+        name: Record the new version
+        env:
+          COMMIT: ${{ needs.build.outputs.commit }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          python3 tools/bump.py "$COMMIT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update the backend to StreamFlix Desktop ${COMMIT:0:8} ($VERSION)"
+          git push
+      - id: pages
+        uses: actions/deploy-pages@v4
