@@ -175,6 +175,9 @@ class App(xbmcgui.WindowXML):
         elif len(self.pages) > 1:
             self.pages.pop()
             self.draw()
+            page = self.page
+            if page["view"] == "detail":  # Episodes may have been marked in the season page.
+                self.load(lambda: self.next_to_watch(page["show"]), lambda watch: (page.update(watch=watch), self.draw_watch()))
         elif self.getFocusId() != SIDEBAR:
             self.focus(SIDEBAR)
         else:
@@ -318,9 +321,8 @@ class App(xbmcgui.WindowXML):
 
     def draw_detail(self):
         page = self.page
-        show, watch = page["show"], page["watch"]
+        show = page["show"]
         favorites, _, _ = self.store.badges(self.provider)
-        known = self.store.videos(self.provider, show)
         self.setProperty("background", backend.image(show.get("banner") or show.get("poster")))
         self.setProperty("detail.poster", backend.image(show.get("poster") or show.get("banner")))
         self.setProperty("detail.title", show["title"])
@@ -328,6 +330,18 @@ class App(xbmcgui.WindowXML):
         self.setProperty("detail.genres", ", ".join(g["name"] for g in show.get("genres") or []))
         self.setProperty("detail.plot", show.get("overview") or "")
         self.setProperty("detail.favorite", "Rimuovi dai preferiti" if (show["type"], show["id"]) in favorites else "Aggiungi ai preferiti")
+        self.draw_watch()
+        rows = []
+        if show.get("seasons"):
+            rows.append(("Stagioni", [
+                Card(show, s.get("title") or "Stagione %d" % s["number"], season=s["number"]) for s in show["seasons"]]))
+        if show.get("recommendations"):
+            rows.append(("Ti potrebbe piacere", [Card.of(s) for s in show["recommendations"]]))
+        self.fill_rows(rows)
+
+    def draw_watch(self):
+        show, watch = self.page["show"], self.page["watch"]
+        known = self.store.videos(self.provider, show)
         video = known.get((watch.video["season"], watch.video["number"])) if watch else None
         self.setProperty("detail.progress", progress(video))
         text = "Riprendi" if progress(video) else "Guarda"
@@ -339,13 +353,6 @@ class App(xbmcgui.WindowXML):
             text = "Guarda ora"
         self.setProperty("detail.watch", text)
         self.getControl(WATCH_BUTTON).setEnabled(watch is not None)
-        rows = []
-        if show.get("seasons"):
-            rows.append(("Stagioni", [
-                Card(show, s.get("title") or "Stagione %d" % s["number"], season=s["number"]) for s in show["seasons"]]))
-        if show.get("recommendations"):
-            rows.append(("Ti potrebbe piacere", [Card.of(s) for s in show["recommendations"]]))
-        self.fill_rows(rows)
 
     def draw_season(self):
         page = self.page
