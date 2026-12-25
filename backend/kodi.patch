@@ -1,0 +1,81 @@
+diff --git a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
+index 6c5ecd3e..f5d29eda 100644
+--- a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
++++ b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
+@@ -42,7 +42,7 @@ import java.util.concurrent.Executors
+ private val backendPort = System.getenv("STREAMFLIX_BACKEND_PORT")?.toIntOrNull() ?: 3001
+ 
+ fun main() {
+-    val server = HttpServer.create(InetSocketAddress("0.0.0.0", backendPort), 0)
++    val server = HttpServer.create(InetSocketAddress("127.0.0.1", backendPort), 0)
+     server.executor = Executors.newCachedThreadPool()
+ 
+     server.createContext("/api/providers") { withCors(it) { handleProviders(it) } }
+@@ -78,7 +78,7 @@ fun main() {
+     server.createContext("/assets") { withCors(it) { serveAsset(it) } }
+ 
+     server.start()
+-    println("StreamFlix backend listening on http://0.0.0.0:$backendPort")
++    println("StreamFlix backend listening on http://127.0.0.1:$backendPort")
+ }
+ 
+ val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+@@ -579,7 +579,7 @@ private data class CachedImage(val bytes: ByteArray, val contentType: String)
+ 
+ // posters repeat everywhere, keeping them in memory means only the first view pays the round trip
+ private val imageCache = object : LinkedHashMap<String, CachedImage>(256, 0.75f, true) {
+-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedImage>?) = size > 600
++    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedImage>?) = size > 20
+ }
+ 
+ // java's HttpClient throws on these instead of ignoring them, extractors set "Connection" etc all the time
+diff --git a/gradlew b/gradlew
+old mode 100644
+new mode 100755
+diff --git a/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/utils/HeadlessBrowserResolver.kt b/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/utils/HeadlessBrowserResolver.kt
+index 06737b70..82aaf9ec 100644
+--- a/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/utils/HeadlessBrowserResolver.kt
++++ b/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/utils/HeadlessBrowserResolver.kt
+@@ -68,7 +68,7 @@ class HeadlessBrowserResolver {
+         pageReadyScriptProvider: ((String, String, String) -> String?)?,
+         showImmediately: Boolean,
+     ): Result {
+-        Playwright.create().use { playwright ->
++        createPlaywright().use { playwright ->
+             val browser: Browser = playwright.chromium().launch(
+                 BrowserType.LaunchOptions().setHeadless(!showImmediately)
+             )
+@@ -139,7 +139,7 @@ class HeadlessBrowserResolver {
+     ): String = mutex.withLock {
+         withContext(Dispatchers.IO) {
+             withTimeoutOrNull(timeoutMs) {
+-                Playwright.create().use { playwright ->
++                createPlaywright().use { playwright ->
+                     val browser = playwright.chromium().launch(BrowserType.LaunchOptions().setHeadless(true))
+                     try {
+                         val context = browser.newContext(
+@@ -174,7 +174,7 @@ class HeadlessBrowserResolver {
+     ): String? = mutex.withLock {
+         withContext(Dispatchers.IO) {
+             withTimeoutOrNull(timeoutMs) {
+-                Playwright.create().use { playwright ->
++                createPlaywright().use { playwright ->
+                     val browser = playwright.chromium().launch(BrowserType.LaunchOptions().setHeadless(true))
+                     try {
+                         val context = browser.newContext(
+@@ -203,7 +203,7 @@ class HeadlessBrowserResolver {
+     ): String? = mutex.withLock {
+         withContext(Dispatchers.IO) {
+             withTimeoutOrNull(timeoutMs) {
+-                Playwright.create().use { playwright ->
++                createPlaywright().use { playwright ->
+                     val browser = playwright.chromium().launch(BrowserType.LaunchOptions().setHeadless(true))
+                     try {
+                         val context = browser.newContext(
+@@ -222,3 +222,6 @@ class HeadlessBrowserResolver {
+         }
+     }
+ }
++
++// Chromium does not fit in 2 GB next to Kodi: fail fast so callers move on to another server.
++private fun createPlaywright(): Playwright = error("Headless browser disabled in the Kodi build")
