@@ -37,7 +37,7 @@ backend.resolve = lambda provider, show, video: ("next", True, [])
 
 def play(number, *positions, url="url", action=lambda: None, ended=False):
     video = {"season": 1, "number": number, "episode_id": "e1%d" % number, "title": "T"}
-    playing = {"url": url, "provider": "P", "show": SHOW, "video": video}
+    playing = {"url": url, "provider": "P", "database": player.store.path, "show": SHOW, "video": video}
     service.xbmcgui.Window.return_value.getProperty.return_value = json.dumps(playing)
     player.onAVStarted()
     for position in positions:

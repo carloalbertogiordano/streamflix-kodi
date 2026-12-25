@@ -136,10 +136,22 @@ def provider_card(focused):
     ], focused, "keep").replace("$INFO[ListItem.Label]</label><align>center</align><aligny>", "</label><align>center</align><aligny>")
 
 
+def avatar(x, y, size, font):
+    """A colored square with the initial in Label2."""
+    return (image(x, y, size, size, '<texture border="8">rounded.png</texture>', "<colordiffuse>%s</colordiffuse>" % item("color"))
+            + label(x, y, size, size, "$INFO[ListItem.Label2]", font, extra="<align>center</align><aligny>center</aligny>"))
+
+
+def profile_card(focused):
+    return (avatar(8, 8, 266, "font60") + label(8, 288, 266, 40, "$INFO[ListItem.Label]", "font27", extra="<align>center</align>")
+            + (image(2, 2, 278, 278, '<texture border="8">border.png</texture>') if focused else ""))
+
+
 def sidebar_item(focused):
     back = ('<control type="image"><width>88</width><height>88</height><texture border="8" colordiffuse="%s">rounded.png</texture>%s</control>')
     icon = lambda color, visible: image(22, 22, 44, 44, "$INFO[ListItem.Icon]", "<aspectratio>keep</aspectratio><colordiffuse>%s</colordiffuse>%s" % (color, visible))
-    logo = image(12, 12, 64, 64, item("logo"), "<aspectratio>keep</aspectratio>")
+    logo = (image(12, 12, 64, 64, item("logo"), "<aspectratio>keep</aspectratio>")
+            + '<control type="group">%s%s</control>' % (has("color"), avatar(12, 12, 64, "font32")))
     if not focused:
         return back % ("FF303030", "<visible>ListItem.IsSelected</visible>") + icon("FFFFFFFF", "") + logo
     here = "<visible>Control.HasFocus(10)</visible>"
@@ -232,11 +244,12 @@ def window():
         page(),
         view("grid", heading + container("panel", 400, X - 8, 130, 1730, 950, 286, 530, poster_card, nav(), "<orientation>vertical</orientation>")),
         view("providers", heading + container("panel", 600, X - 8, 130, 1730, 950, 286, 300, provider_card, nav(), "<orientation>vertical</orientation>")),
+        view("profiles", heading + container("panel", 700, X - 8, 130, 1730, 950, 286, 340, profile_card, nav(), "<orientation>vertical</orientation>")),
         view("season", heading + container("fixedlist", 500, X - 8, 220, 1770, 700, 660, 700, episode_card, nav(),
                                            "<orientation>horizontal</orientation><focusposition>0</focusposition>")),
         label(X, 480, 1620, 60, prop("empty"), "font32", "B3FFFFFF", "<align>center</align>"),
         # Drawn last, so the names shown next to the icons stay on top.
-        '<control type="group">' + container("list", 10, 20, 250, 400, 576, 400, 96, sidebar_item, nav(left=None, right=99)) + "</control>",
+        '<control type="group">' + container("list", 10, 20, 156, 400, 768, 400, 96, sidebar_item, nav(left=None, right=99)) + "</control>",
         '<control type="button" id="99"><left>-10</left><width>1</width><height>1</height><label></label><texturefocus/><texturenofocus/></control>',
         '<control type="group"><visible>!String.IsEmpty(Window.Property(busy))</visible><animation effect="fade" delay="300" time="200">Visible</animation>'
         + image(870, 450, 180, 180, '<texture border="8" colordiffuse="C0000000">rounded.png</texture>')

@@ -11,6 +11,7 @@ import xbmcgui
 
 import backend
 import playback
+from profiles import Profiles
 from store import Store, episode
 
 SAVE_EVERY = 10  # Seconds, like everything below. The last two are StreamFlix's own values.
@@ -54,7 +55,7 @@ def find_next(playing):
 class Player(xbmc.Player):
     def __init__(self):
         super().__init__()
-        self.store = Store(backend.DATABASE)
+        self.store = Store(Profiles(backend.PROFILE).database())
         self.current = None
         self.finished = []  # Watched episodes whose next one is still to look up.
         self.executor = ThreadPoolExecutor(1)
@@ -69,6 +70,7 @@ class Player(xbmc.Player):
         playing = json.loads(raw) if raw else None
         if playing and playing["url"] == self.getPlayingFile():
             self.current = dict(playing, position=0, duration=0, saved=0)
+            self.store = Store(playing["database"])
             self.store.played(playing["provider"], playing["show"], playing["video"])
 
     def onPlayBackStopped(self):

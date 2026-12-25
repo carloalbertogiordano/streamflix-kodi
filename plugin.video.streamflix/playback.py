@@ -38,7 +38,7 @@ def start(store, provider, show, video, stream):
         item.setProperty("StartOffset", str(state["position"]))
     item.setSubtitles(subtitles)
     xbmcgui.Window(10000).setProperty(PLAYING, json.dumps({
-        "url": url, "provider": provider,
+        "url": url, "provider": provider, "database": store.path,
         "show": {k: show.get(k) for k in ("type", "id", "title", "poster", "banner")},
         "video": {k: video[k] for k in ("season", "number", "episode_id", "title")}}))
     xbmc.Player().play(url, item)

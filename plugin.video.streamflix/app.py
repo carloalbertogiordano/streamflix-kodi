@@ -9,14 +9,16 @@ import xbmcgui
 import backend
 import playback
 from playback import episode_title
+from profiles import COLORS, NAME_LENGTH, Profiles
 from store import Store, episode, movie
 
 SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON, TO_CONTENT = 10, 201, 301, 302, 303, 99
-GRID, EPISODES, PROVIDERS, FIRST_ROW, ROWS = 400, 500, 600, 2000, 24
+GRID, EPISODES, PROVIDERS, PROFILES, FIRST_ROW, ROWS = 400, 500, 600, 700, 2000, 24
 RUNNING = "streamflix.running"
 HERO_SECONDS = 8
 
 SECTIONS = [
+    ("profile", "Profilo", ""),
     ("provider", "Cambia provider", ""),
     ("search", "Cerca", "ic_menu_search.png"),
     ("home", "Home", "ic_menu_home.png"),
@@ -68,8 +70,8 @@ class App(xbmcgui.WindowXML):
     def start(self):
         self.lock = threading.RLock()
         self.closed = threading.Event()
-        self.store = Store(backend.DATABASE)
-        self.provider = self.store.pref("provider")
+        self.profiles = Profiles(backend.PROFILE)
+        self.open_profile()
         self.providers = []
         self.player = xbmc.Player()
         self.pages = []  # The back stack. Each page is a dict with at least "view".
@@ -80,6 +82,10 @@ class App(xbmcgui.WindowXML):
         self.ready = False
         self.doModal()
         self.closed.set()
+
+    def open_profile(self):
+        self.store = Store(self.profiles.database())
+        self.provider = self.store.pref("provider")
 
     # Kodi callbacks
 
@@ -124,6 +130,8 @@ class App(xbmcgui.WindowXML):
             elif id == FAVORITE_BUTTON:
                 self.store.toggle_favorite(self.provider, self.page["show"])
                 self.draw_detail()
+            elif id == PROFILES:
+                self.choose_profile(self.getControl(id).getSelectedPosition())
             elif id == TRAILER_BUTTON:
                 self.play_trailer(self.page["show"]["trailer"])
             elif id == PROVIDERS:
@@ -195,6 +203,8 @@ class App(xbmcgui.WindowXML):
     def open_section(self, section):
         if section == "provider":
             self.push({"view": "providers", "section": section})
+        elif section == "profile":
+            self.push({"view": "profiles", "section": section})
         elif not self.provider:
             self.notify("Scegli prima un provider")
         elif section == "home":
@@ -216,8 +226,12 @@ class App(xbmcgui.WindowXML):
     def on_providers(self, providers):
         language = xbmc.getLanguage(xbmc.ISO_639_1)
         self.providers = sorted(providers, key=lambda p: (p["language"] != language, p["language"]))
+        self.enter()
+
+    def enter(self):
+        """Goes to the home page, or to the provider choice when there is none yet."""
         self.fill_sidebar()
-        if any(p["name"] == self.provider for p in providers):
+        if any(p["name"] == self.provider for p in self.providers):
             self.open_section("home")
         else:
             self.provider = None
@@ -228,6 +242,60 @@ class App(xbmcgui.WindowXML):
         self.store.set_pref("provider", self.provider)
         self.fill_sidebar()
         self.open_section("home")
+
+    def choose_profile(self, position):
+        if position == len(self.profiles.all):
+            name = xbmcgui.Dialog().input("Nuovo profilo").strip()
+            if name:
+                self.profiles.create(name)
+                self.draw()
+        else:
+            self.switch_profile(self.profiles.all[position]["id"])
+
+    def switch_profile(self, id):
+        self.profiles.switch(id)
+        self.open_profile()
+        self.enter()
+
+    def profile_options(self):
+        position = self.getControl(PROFILES).getSelectedPosition()
+        if position == len(self.profiles.all):
+            return
+        profile = self.profiles.all[position]
+        labels = ["Passa a questo profilo", "Rinomina", "Cambia colore", "Elimina"]
+        picked = xbmcgui.Dialog().contextmenu(labels if len(self.profiles.all) > 1 else labels[:-1])
+        if picked == 0:
+            self.switch_profile(profile["id"])
+        elif picked == 1:
+            name = xbmcgui.Dialog().input("Rinomina profilo", profile["name"]).strip()
+            if name:
+                profile["name"] = name[:NAME_LENGTH]
+        elif picked == 2:
+            color = xbmcgui.Dialog().select("Colore profilo", ["[COLOR %s]██████[/COLOR]" % c for c in COLORS],
+                                            preselect=COLORS.index(profile["color"]))
+            if color >= 0:
+                profile["color"] = COLORS[color]
+        elif picked == 3 and xbmcgui.Dialog().yesno("Elimina profilo", "Sei sicuro di voler eliminare “%s”?" % profile["name"]):
+            was_active = profile["id"] == self.profiles.active
+            self.profiles.delete(profile)
+            if was_active:
+                return self.switch_profile(self.profiles.active)
+        if picked > 0:
+            self.profiles.save()
+            self.fill_sidebar()
+            self.restore()
+
+    def draw_profiles(self):
+        self.setProperty("title", "Chi sta guardando?")
+        items = []
+        for name, color in [(p["name"], p["color"]) for p in self.profiles.all] + [("Aggiungi profilo", "FF404040")]:
+            item = xbmcgui.ListItem(name, "+" if color == "FF404040" else name[0].upper(), offscreen=True)
+            item.setProperty("color", color)
+            items.append(item)
+        control = self.getControl(PROFILES)
+        control.reset()
+        control.addItems(items)
+        self.page.setdefault("focus", (PROFILES, self.profiles.all.index(self.profiles.current), {}))
 
     def on_home(self, categories):
         hero = next((c["items"] for c in categories if not c["name"]), [])[:10]
@@ -289,6 +357,8 @@ class App(xbmcgui.WindowXML):
             self.draw_grid()
         elif view == "providers":
             self.draw_providers()
+        elif view == "profiles":
+            self.draw_profiles()
         self.setProperty("view", view)
         self.focus_content()
 
@@ -502,7 +572,7 @@ class App(xbmcgui.WindowXML):
 
     def fill_sidebar(self):
         control = self.getControl(SIDEBAR)
-        position = max(control.getSelectedPosition(), 0) if control.size() else 2
+        position = max(control.getSelectedPosition(), 0) if control.size() else [s[0] for s in SECTIONS].index("home")
         logo = next((p["logo"] for p in self.providers if p["name"] == self.provider), "")
         items = []
         for section, label, icon in SECTIONS:
@@ -511,6 +581,9 @@ class App(xbmcgui.WindowXML):
                 label = self.provider or label
                 item.setLabel(label)
                 item.setProperty("logo", logo or backend.ADDON.getAddonInfo("icon"))
+            elif section == "profile":
+                item = xbmcgui.ListItem(self.profiles.current["name"], self.profiles.current["name"][0].upper(), offscreen=True)
+                item.setProperty("color", self.profiles.current["color"])
             else:
                 item.setArt({"icon": icon})
             items.append(item)
@@ -570,7 +643,7 @@ class App(xbmcgui.WindowXML):
         if self.pages and self.getFocusId() not in (SIDEBAR, TO_CONTENT):
             positions = {id: self.getControl(id).getSelectedPosition() for id, cards in self.cards.items() if cards}
             id = self.getFocusId()
-            self.page["focus"] = (id, self.getControl(id).getSelectedPosition() if id in positions or id == PROVIDERS else 0, positions)
+            self.page["focus"] = (id, self.getControl(id).getSelectedPosition() if id in positions or id in (PROVIDERS, PROFILES) else 0, positions)
 
     def focus_content(self):
         with self.lock:
@@ -590,6 +663,7 @@ class App(xbmcgui.WindowXML):
                     "season": EPISODES if self.cards.get(EPISODES) else SIDEBAR,
                     "grid": GRID if self.cards.get(GRID) else SIDEBAR,
                     "providers": PROVIDERS if self.providers else SIDEBAR,
+                    "profiles": PROFILES,
                 }.get(view, SIDEBAR)
                 if view == "season":
                     position = self.first_unwatched()
@@ -614,6 +688,8 @@ class App(xbmcgui.WindowXML):
 
     def options(self):
         id = self.getFocusId()
+        if id == PROFILES:
+            return self.profile_options()
         page = self.page
         card = self.selected(id)
         if id == HERO_BUTTON:

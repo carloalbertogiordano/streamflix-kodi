@@ -18,7 +18,6 @@ ADDON = xbmcaddon.Addon(ID)
 PATH = xbmcvfs.translatePath(ADDON.getAddonInfo("path"))
 PROFILE = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
 os.makedirs(PROFILE, exist_ok=True)
-DATABASE = os.path.join(PROFILE, "streamflix.db")
 
 PORT = 38917
 BASE = "http://127.0.0.1:%d" % PORT
