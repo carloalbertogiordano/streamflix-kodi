@@ -17,6 +17,18 @@ GRID, EPISODES, PROVIDERS, PROFILES, FIRST_ROW, ROWS = 400, 500, 600, 700, 2000,
 RUNNING = "streamflix.running"
 HERO_SECONDS = 8
 
+DNS = [  # StreamFlix's own list.
+    ("DNS di sistema", ""),
+    ("Google", "https://dns.google/dns-query"),
+    ("Cloudflare", "https://cloudflare-dns.com/dns-query"),
+    ("OpenDNS", "https://doh.opendns.com/dns-query"),
+    ("Quad9", "https://dns.quad9.net/dns-query"),
+    ("CleanBrowsing (Family Filter)", "https://doh.cleanbrowsing.org/doh/family-filter/"),
+    ("AdGuard", "https://dns.adguard-dns.com/dns-query"),
+    ("DNS4EU", "https://unfiltered.joindns4.eu/dns-query"),
+    ("FDN", "https://ns0.fdn.fr/dns-query"),
+]
+
 SECTIONS = [
     ("profile", "Profilo", ""),
     ("provider", "Cambia provider", ""),
@@ -693,6 +705,7 @@ class App(xbmcgui.WindowXML):
         choices = [
             ("Riproduzione e contenuti", self.kodi_settings),
             ("Cancella cronologia Guardati di recente", self.clear_recent),
+            ("DNS over HTTPS (DoH)", lambda: self.load(lambda: backend.api("settings/dns"), self.dns)),
             ("API Key TMDb personalizzata", self.tmdb_key),
         ]
         if self.provider:
@@ -725,6 +738,13 @@ class App(xbmcgui.WindowXML):
                 "API Key aggiornata correttamente" if key else "API Key di default in uso"))
 
         self.load(lambda: backend.api("settings/tmdb-key"), ask)
+
+    def dns(self, state):
+        urls = [url for _, url in DNS]
+        current = urls.index(state["url"]) if state["url"] in urls else -1
+        picked = xbmcgui.Dialog().select("DNS over HTTPS (DoH)", [name for name, _ in DNS], preselect=current)
+        if picked >= 0 and picked != current:
+            self.load(lambda: backend.set_dns(self.provider, urls[picked]), lambda _: self.inform("DNS: " + DNS[picked][0]))
 
     def address(self, info):
         provider = self.provider

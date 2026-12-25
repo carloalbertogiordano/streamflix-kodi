@@ -123,6 +123,16 @@ def set_address(provider, url=None):
     return result
 
 
+def set_dns(provider, url):
+    """An empty url means the system's DNS. The backend refuses a server that does not answer."""
+    try:
+        api("settings/dns", {"url": url})
+    except BackendError:
+        raise BackendError("Il DNS scelto non risponde, resta quello di prima")
+    if provider and os.path.exists(home_cache(provider)):
+        os.remove(home_cache(provider))
+
+
 def image(url):
     # Through the backend: some hosts need a referer or are blocked by the ISP's DNS.
     return BASE + "/image?" + urlencode({"url": url}) if url else ""
