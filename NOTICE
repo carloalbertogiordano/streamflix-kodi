@@ -1,0 +1,5 @@
+StreamFlix for Kodi is licensed under the GNU General Public License, version 3 (see LICENSE).
+
+It includes or builds on work under the Apache License, version 2.0, which stays under its own terms:
+- StreamFlix (interface design and icons), by Lory-Stan TANASI and the StreamFlix Reborn contributors
+- StreamFlix Desktop (local backend, modified by backend/kodi.patch), by MyLuxy and contributors
