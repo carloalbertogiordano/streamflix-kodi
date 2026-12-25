@@ -55,7 +55,12 @@ class Card:
 
     @classmethod
     def of(cls, show):
+        """Also takes a person, as made by person_card()."""
         return cls(show, show["title"], (show.get("released") or "")[:4])
+
+
+def person_card(person):
+    return Card.of({"type": "person", "id": person["id"], "title": person["name"], "poster": person.get("image")})
 
 
 class App(xbmcgui.WindowXML):
@@ -174,7 +179,7 @@ class App(xbmcgui.WindowXML):
             self.pages.pop()
             self.draw()
             page = self.page
-            if page["view"] == "detail":  # Episodes may have been marked in the season page.
+            if page["view"] == "detail" and "person" not in page:  # Episodes may have been marked in the season page.
                 self.load(lambda: self.next_to_watch(page["show"]), lambda watch: (page.update(watch=watch), self.draw_watch()))
         elif self.getFocusId() != SIDEBAR:
             self.focus(SIDEBAR)
@@ -227,6 +232,9 @@ class App(xbmcgui.WindowXML):
         show = card.show
         if card.video:
             self.play(card)
+        elif show["type"] == "person":
+            self.load(lambda: backend.api("people", provider=self.provider, id=show["id"]),
+                      lambda person: self.push({"view": "detail", "show": show, "person": person}))
         elif card.season is not None:
             self.load(lambda: backend.episodes(self.provider, show, card.season),
                       lambda episodes: self.push({"view": "season", "show": show, "season": card.season, "episodes": episodes}))
@@ -281,7 +289,7 @@ class App(xbmcgui.WindowXML):
     def restore(self):
         """After a video: the marks and the progress bars may have changed."""
         page = self.page
-        if page["view"] == "detail":
+        if page["view"] == "detail" and "person" not in page:
             self.remember_focus()
             self.load(lambda: self.next_to_watch(page["show"]), lambda watch: (page.update(watch=watch), self.draw()))
         elif page["view"]:
@@ -317,8 +325,24 @@ class App(xbmcgui.WindowXML):
                 if self.page["view"] == "home" and len(self.page["hero"]) > 1 and not self.player.isPlaying():
                     self.show_hero(self.hero + 1)
 
+    def draw_person(self):
+        person = self.page["person"]
+        show = self.page["show"]
+        self.setProperty("background", "")
+        self.setProperty("detail.poster", backend.image(person.get("image") or show.get("poster")))
+        self.setProperty("detail.title", show["title"])
+        self.setProperty("detail.meta", "     ".join(p for p in (person.get("birthday"), person.get("placeOfBirth")) if p))
+        self.setProperty("detail.plot", person.get("biography") or "")
+        for name in ("genres", "watch", "progress", "trailer"):
+            self.setProperty("detail." + name, "")
+        self.fill_rows([("Filmografia", [Card.of(s) for s in person["filmography"]])])
+        if not person["filmography"]:
+            self.setProperty("empty", "Nessun titolo disponibile")
+
     def draw_detail(self):
         page = self.page
+        if "person" in page:
+            return self.draw_person()
         show = page["show"]
         favorites, _, _ = self.store.badges(self.provider)
         self.setProperty("background", backend.image(show.get("banner") or show.get("poster")))
@@ -334,6 +358,8 @@ class App(xbmcgui.WindowXML):
         if show.get("seasons"):
             rows.append(("Stagioni", [
                 Card(show, s.get("title") or "Stagione %d" % s["number"], season=s["number"]) for s in show["seasons"]]))
+        if show.get("cast"):
+            rows.append(("Cast", [person_card(p) for p in show["cast"]]))
         if show.get("recommendations"):
             rows.append(("Ti potrebbe piacere", [Card.of(s) for s in show["recommendations"]]))
         self.fill_rows(rows)
@@ -500,7 +526,7 @@ class App(xbmcgui.WindowXML):
                 rows = FIRST_ROW if self.cards.get(FIRST_ROW) else SIDEBAR
                 id = {
                     "home": HERO_BUTTON if page.get("hero") else rows,
-                    "detail": WATCH_BUTTON if page.get("watch") else FAVORITE_BUTTON,
+                    "detail": WATCH_BUTTON if page.get("watch") else rows if "person" in page else FAVORITE_BUTTON,
                     "season": EPISODES if self.cards.get(EPISODES) else SIDEBAR,
                     "grid": GRID if self.cards.get(GRID) else SIDEBAR,
                     "providers": PROVIDERS if self.providers else SIDEBAR,
@@ -532,9 +558,9 @@ class App(xbmcgui.WindowXML):
         card = self.selected(id)
         if id == HERO_BUTTON:
             card = Card.of(page["hero"][self.hero])
-        elif page["view"] == "detail" and id in (WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON):
+        elif page["view"] == "detail" and "person" not in page and id in (WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON):
             card = Card.of(page["show"])
-        if not card or card.season is not None:
+        if not card or card.season is not None or card.show["type"] == "person":
             return
         show, provider = card.show, self.provider
         known = self.store.videos(provider, show)
