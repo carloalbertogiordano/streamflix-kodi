@@ -240,6 +240,10 @@ def next_episode():
     ])
 
 
+def skip_intro():
+    save("streamflix-intro.xml", [button(10, 1552, 940, 320, tr("Skip intro"), nav(left=None))])
+
+
 def window():
     heading = label(X, 50, 1700, 60, prop("title"), "font45_title")
     body = [
@@ -271,4 +275,5 @@ def window():
 
 textures()
 next_episode()
+skip_intro()
 window()

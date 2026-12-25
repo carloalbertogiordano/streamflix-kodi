@@ -378,3 +378,19 @@ msgstr ""
 msgctxt "#32094"
 msgid "Hide"
 msgstr ""
+
+msgctxt "#32095"
+msgid "Skip intro"
+msgstr ""
+
+msgctxt "#32096"
+msgid "Never"
+msgstr ""
+
+msgctxt "#32097"
+msgid "Show a button"
+msgstr ""
+
+msgctxt "#32098"
+msgid "Always"
+msgstr ""

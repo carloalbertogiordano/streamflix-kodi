@@ -26,6 +26,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Resume where you stopped, with progress bars and watched marks
 - Mark a series as watched up to an episode, earlier seasons included
 - Next episode played automatically, with an "up next" box
+- Intros of TV series skipped with a button or always, where [TheIntroDB](https://theintrodb.org) knows them
 - Profiles, each with its own provider, history and favorites
 - Audio tracks and subtitles chosen from Kodi's normal player menus
 - DNS over HTTPS, and a way to change a provider's address when its site moves
@@ -147,7 +148,7 @@ Open Settings, the last entry of the sidebar.
 
 | Entry | What it does |
 |---|---|
-| Playback and content | Automatic next episode, how early it starts, and the Recently watched row |
+| Playback and content | Automatic next episode, how early it starts, skipping intros (never, with a button, always), and the Recently watched row |
 | Clear Recently watched history | Empties that row for the current profile and provider |
 | DNS over HTTPS (DoH) | Which server finds the providers' addresses. Cloudflare by default |
 | Custom TMDb API key | Your own TMDb key, instead of the built-in one |
@@ -202,7 +203,8 @@ Everything stays on the device, in `~/.kodi/userdata/addon_data/plugin.video.str
 | `.streamflix/` | Backend settings: DNS, TMDb key, provider addresses |
 
 To back up, close Kodi and copy that folder. The backend accepts connections only from the device itself. It contacts the
-providers, their video servers, TMDb and the DNS server you chose.
+providers, their video servers, TMDb and the DNS server you chose. Unless you set
+"Skip intro" to "Never", it also asks TheIntroDB for each episode you play, sending the IMDb id, season and episode number.
 
 ## Translations
 

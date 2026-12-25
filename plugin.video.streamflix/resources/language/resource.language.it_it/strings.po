@@ -378,3 +378,19 @@ msgstr "Riproduci ora"
 msgctxt "#32094"
 msgid "Hide"
 msgstr "Nascondi"
+
+msgctxt "#32095"
+msgid "Skip intro"
+msgstr "Salta sigla"
+
+msgctxt "#32096"
+msgid "Never"
+msgstr "Mai"
+
+msgctxt "#32097"
+msgid "Show a button"
+msgstr "Mostra un pulsante"
+
+msgctxt "#32098"
+msgid "Always"
+msgstr "Sempre"

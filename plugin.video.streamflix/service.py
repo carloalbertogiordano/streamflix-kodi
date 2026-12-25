@@ -19,10 +19,11 @@ SAVE_EVERY = 10  # Seconds, like everything below. The last two are StreamFlix's
 STREAM_LIFETIME = 600
 PREPARE_NEXT = 60
 OFFER_NEXT = 30
+INTRO_BUTTON, INTRO_ALWAYS = 1, 2  # Values of the skip_intro setting. 0 is off.
 
 
-class NextEpisode(xbmcgui.WindowXMLDialog):
-    """The "up next" box shown over the end of an episode."""
+class Box(xbmcgui.WindowXMLDialog):
+    """Buttons shown over the video: "up next" and "skip intro"."""
 
     choice = None
 
@@ -53,6 +54,14 @@ def find_next(playing):
         return None
 
 
+def find_intro(playing):
+    try:
+        return backend.intro(playing["provider"], playing["show"], playing["video"])
+    except backend.BackendError as e:
+        xbmc.log("StreamFlix: intro not found: %s" % e, xbmc.LOGWARNING)
+        return None
+
+
 class Player(xbmc.Player):
     def __init__(self):
         super().__init__()
@@ -63,22 +72,28 @@ class Player(xbmc.Player):
         self.next = None  # Future of find_next().
         self.box = None
         self.hidden = False
+        self.intro = None  # Future of find_intro(), None once skipped or refused.
+        self.intro_box = None
 
     def onAVStarted(self):
         self.save()
         self.current = None
+        self.end_intro()
         raw = xbmcgui.Window(10000).getProperty(playback.PLAYING)
         playing = json.loads(raw) if raw else None
         if playing and playing["url"] == self.getPlayingFile():
             self.current = dict(playing, position=0, duration=0, saved=0)
             self.store = Store(playing["database"])
             self.store.played(playing["provider"], playing["show"], playing["video"])
+            if playing["show"]["type"] == "tv" and skip_intro():
+                self.intro = self.executor.submit(find_intro, playing)
 
     def onPlayBackStopped(self):
         self.save()
         self.current = self.next = None
         self.hide_box()
         self.hidden = False
+        self.end_intro()
 
     onPlayBackError = onPlayBackStopped
 
@@ -101,6 +116,34 @@ class Player(xbmc.Player):
                 self.save()
             if self.current["show"]["type"] == "tv" and self.current["duration"]:
                 self.offer_next(self.current["duration"] - self.current["position"])
+            if self.intro and self.intro.done():
+                self.offer_skip(self.intro.result(), self.current["position"])
+
+    def offer_skip(self, intro, position):
+        if not intro:
+            return self.end_intro()
+        start, end = intro
+        inside = start <= position < end - 2
+        choice = self.intro_box and self.intro_box.choice
+        if inside and (choice == "play" or skip_intro() == INTRO_ALWAYS):
+            self.end_intro()  # Only once, so rewinding shows the intro.
+            self.seekTime(end)
+        elif choice:
+            self.end_intro()
+        elif not inside:
+            self.hide_intro_box()
+        elif not self.intro_box:
+            self.intro_box = Box("streamflix-intro.xml", backend.PATH, "Default", "1080i")
+            self.intro_box.show()
+
+    def hide_intro_box(self):
+        if self.intro_box:
+            self.intro_box.close()
+            self.intro_box = None
+
+    def end_intro(self):
+        self.intro = None
+        self.hide_intro_box()
 
     def offer_next(self, remaining):
         if remaining > PREPARE_NEXT:
@@ -121,7 +164,7 @@ class Player(xbmc.Player):
         else:
             if not self.box:
                 video = following["video"]
-                self.box = NextEpisode("streamflix-next.xml", backend.PATH, "Default", "1080i")
+                self.box = Box("streamflix-next.xml", backend.PATH, "Default", "1080i")
                 self.box.setProperty("poster", backend.image(following["poster"]))
                 self.box.setProperty("episode", "S%d E%d" % (video["season"], video["number"]))
                 self.box.setProperty("title", playback.episode_title(video))
@@ -170,6 +213,10 @@ class Player(xbmc.Player):
             if found:
                 done["next"] = found
                 self.store.queue(done["provider"], show, episode(*found))
+
+
+def skip_intro():
+    return xbmcaddon.Addon(backend.ID).getSettingInt("skip_intro")
 
 
 def autoplay():

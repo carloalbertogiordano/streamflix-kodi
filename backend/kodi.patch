@@ -1,16 +1,17 @@
 diff --git a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
-index 6c5ecd3e..40f1ce52 100644
+index 6c5ecd3e..569e5d01 100644
 --- a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
 +++ b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
-@@ -12,6 +12,7 @@ import com.streamflixreborn.streamflix.providers.IptvProvider
+@@ -12,6 +12,8 @@ import com.streamflixreborn.streamflix.providers.IptvProvider
  import com.streamflixreborn.streamflix.providers.Provider
  import com.streamflixreborn.streamflix.utils.NetworkClient
  import com.streamflixreborn.streamflix.utils.TMDb3
++import com.streamflixreborn.streamflix.utils.TmdbUtils
 +import com.streamflixreborn.streamflix.utils.chooseDns
  import com.streamflixreborn.streamflix.utils.UserPreferences
  import com.sun.net.httpserver.HttpExchange
  import com.sun.net.httpserver.HttpServer
-@@ -42,7 +43,7 @@ import java.util.concurrent.Executors
+@@ -42,7 +44,7 @@ import java.util.concurrent.Executors
  private val backendPort = System.getenv("STREAMFLIX_BACKEND_PORT")?.toIntOrNull() ?: 3001
  
  fun main() {
@@ -19,15 +20,17 @@ index 6c5ecd3e..40f1ce52 100644
      server.executor = Executors.newCachedThreadPool()
  
      server.createContext("/api/providers") { withCors(it) { handleProviders(it) } }
-@@ -51,6 +52,7 @@ fun main() {
+@@ -50,7 +52,9 @@ fun main() {
+     server.createContext("/api/search") { withCors(it) { handleSearch(it) } }
      server.createContext("/api/movie") { withCors(it) { handleMovie(it) } }
      server.createContext("/api/tvshow") { withCors(it) { handleTvShow(it) } }
++    server.createContext("/api/imdb") { withCors(it) { handleImdb(it) } }
      server.createContext("/api/episodes") { withCors(it) { handleEpisodes(it) } }
 +    server.createContext("/api/people") { withCors(it) { handlePeople(it) } }
      server.createContext("/api/genre") { withCors(it) { handleGenre(it) } }
      server.createContext("/api/movies") { withCors(it) { handleMovies(it) } }
      server.createContext("/api/tvshows") { withCors(it) { handleTvShows(it) } }
-@@ -62,6 +64,7 @@ fun main() {
+@@ -62,6 +66,7 @@ fun main() {
      server.createContext("/api/download/cancel") { withCors(it) { handleDownloadCancel(it) } }
      server.createContext("/api/download/pause") { withCors(it) { handleDownloadPause(it) } }
      server.createContext("/api/settings/tmdb-key") { withCors(it) { handleTmdbKeySettings(it) } }
@@ -35,7 +38,7 @@ index 6c5ecd3e..40f1ce52 100644
      server.createContext("/api/settings/provider-url") { withCors(it) { handleProviderUrl(it) } }
      server.createContext("/api/backup/save") { withCors(it) { handleBackupSave(it) } }
      server.createContext("/api/backup/list") { withCors(it) { handleBackupList(it) } }
-@@ -78,7 +81,7 @@ fun main() {
+@@ -78,7 +83,7 @@ fun main() {
      server.createContext("/assets") { withCors(it) { serveAsset(it) } }
  
      server.start()
@@ -44,7 +47,7 @@ index 6c5ecd3e..40f1ce52 100644
  }
  
  val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-@@ -89,6 +92,17 @@ data class GenreDto(val id: String, val name: String)
+@@ -89,6 +94,17 @@ data class GenreDto(val id: String, val name: String)
  @Serializable
  data class PeopleDto(val id: String, val name: String, val image: String? = null)
  
@@ -62,10 +65,23 @@ index 6c5ecd3e..40f1ce52 100644
  @Serializable
  data class SeasonDto(val id: String, val number: Int, val title: String? = null)
  
-@@ -331,6 +345,18 @@ private fun handleTvShow(exchange: HttpExchange) {
+@@ -331,6 +347,31 @@ private fun handleTvShow(exchange: HttpExchange) {
      sendJson(exchange, 200, json.encodeToString(tvShow.toDto()))
  }
  
++// Most providers do not know the id. A title found on TMDb must then be the same, or intros of another show get skipped.
++private fun handleImdb(exchange: HttpExchange) {
++    val params = queryParams(exchange)
++    val provider = providerByName(params["provider"]) ?: return sendJson(exchange, 404, """{"error":"unknown provider"}""")
++    val id = params["id"] ?: return sendJson(exchange, 400, """{"error":"missing id"}""")
++    val imdbId = runBlocking {
++        val show = provider.getTvShow(id)
++        show.imdbId ?: TmdbUtils.getTvShow(show.title, language = provider.language)
++            ?.takeIf { it.title.equals(show.title, ignoreCase = true) }?.imdbId
++    }
++    sendJson(exchange, 200, json.encodeToString(mapOf("imdbId" to imdbId)))
++}
++
 +private fun handlePeople(exchange: HttpExchange) {
 +    val params = queryParams(exchange)
 +    val provider = providerByName(params["provider"]) ?: return sendJson(exchange, 404, """{"error":"unknown provider"}""")
@@ -81,7 +97,7 @@ index 6c5ecd3e..40f1ce52 100644
  // season number not the backend's own season id, frontend already has that number handy
  private fun handleEpisodes(exchange: HttpExchange) {
      val params = queryParams(exchange)
-@@ -365,6 +391,21 @@ private fun handleTvShows(exchange: HttpExchange) {
+@@ -365,6 +406,21 @@ private fun handleTvShows(exchange: HttpExchange) {
  @Serializable
  data class TmdbKeySettingsDto(val hasCustomKey: Boolean, val apiKey: String? = null)
  
@@ -103,7 +119,7 @@ index 6c5ecd3e..40f1ce52 100644
  @Serializable
  data class SetTmdbKeyRequest(val apiKey: String? = null)
  
-@@ -579,7 +620,7 @@ private data class CachedImage(val bytes: ByteArray, val contentType: String)
+@@ -579,7 +635,7 @@ private data class CachedImage(val bytes: ByteArray, val contentType: String)
  
  // posters repeat everywhere, keeping them in memory means only the first view pays the round trip
  private val imageCache = object : LinkedHashMap<String, CachedImage>(256, 0.75f, true) {
@@ -115,6 +131,18 @@ index 6c5ecd3e..40f1ce52 100644
 diff --git a/gradlew b/gradlew
 old mode 100644
 new mode 100755
+diff --git a/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/providers/StreamingCommunityProvider.kt b/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/providers/StreamingCommunityProvider.kt
+index 243ee677..625f235f 100644
+--- a/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/providers/StreamingCommunityProvider.kt
++++ b/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/providers/StreamingCommunityProvider.kt
+@@ -608,6 +608,7 @@ class StreamingCommunityProvider(private val _language: String? = null) : Provid
+                 if (it.type == "movie") Movie(id = it.id + "-" + it.slug, title = it.name, rating = it.score?.toDoubleOrNull(), poster = getImageLink(it.images.find { img -> img.type == "poster" }?.filename))
+                 else TvShow(id = it.id + "-" + it.slug, title = it.name, rating = it.score?.toDoubleOrNull(), poster = getImageLink(it.images.find { img -> img.type == "poster" }?.filename))
+             } ?: listOf(), 
++            imdbId = tmdbShow?.imdbId,
+             seasons = title.seasons?.map { s ->
+                 val seasonNumber = s.number.toIntOrNull() ?: (title.seasons.indexOf(s) + 1)
+                 Season(id = "$id/season-${s.number}", number = seasonNumber, title = s.name, poster = tmdbShow?.seasons?.find { ts -> ts.number == seasonNumber }?.poster)
 diff --git a/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/utils/DnsResolver.kt b/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/utils/DnsResolver.kt
 index 27219643..d2e83077 100644
 --- a/shared/src/jvmMain/kotlin/com/streamflixreborn/streamflix/utils/DnsResolver.kt

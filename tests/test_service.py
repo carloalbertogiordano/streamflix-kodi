@@ -13,7 +13,8 @@ sys.modules["xbmcgui"].WindowXMLDialog = type("Dialog", (), {
     "__init__": lambda self, *args: None, "setProperty": lambda *args: None, "show": lambda self: None, "close": lambda self: None})
 addon = sys.modules["xbmcaddon"].Addon.return_value
 addon.getSettingBool.return_value = True
-addon.getSettingInt.return_value = 3
+settings = {"autoplay_buffer": 3, "skip_intro": 0}
+addon.getSettingInt.side_effect = settings.get
 profile = tempfile.mkdtemp()
 sys.modules["xbmcaddon"].Addon.return_value.getAddonInfo.side_effect = lambda name: name
 sys.modules["xbmcvfs"].translatePath.side_effect = lambda name: profile if name == "profile" else str(
@@ -85,4 +86,35 @@ play(1, 970, ended=True)
 addon.getSettingBool.return_value = False
 play(1, 998, ended=True)
 assert len(started) == 3, "not after a dropped connection, nor when switched off"
+
+seeks = []
+player.seekTime = seeks.append
+backend.intro = lambda provider, show, video: (60, 90)
+
+
+def intro(setting, *positions, choice=None):
+    settings["skip_intro"] = setting
+    shown = []
+    seeks.clear()
+
+    def action():
+        if player.intro:
+            player.intro.result()
+            player.poll()
+        shown.append(bool(player.intro_box))
+        if player.intro_box and choice:
+            player.intro_box.choice = choice
+            player.poll()
+    play(1, *positions, action=action)
+    assert not player.intro_box and not player.intro
+    return shown, list(seeks)
+
+
+assert intro(0, 70) == ([False], [])
+assert intro(1, 50, 70, 89) == ([False, True, False], []), "the button is there only during the intro"
+assert intro(1, 70, 75, choice="play") == ([True, False], [90])
+assert intro(1, 70, 75, choice="hide") == ([True, False], [])
+assert intro(2, 50, 70, 65) == ([False, False, False], [90]), "once: rewinding shows the intro"
+backend.intro = lambda provider, show, video: None
+assert intro(2, 70) == ([False], [])
 print("ok")
