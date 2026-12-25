@@ -29,7 +29,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Audio tracks and subtitles chosen from Kodi's normal player menus
 - DNS over HTTPS, and a way to change a provider's address when its site moves
 
-The interface is in Italian. Menu names below are given as they appear on screen.
+The interface is currently in Italian. This guide uses English names: see [on-screen names](#on-screen-names).
 
 ## Requirements
 
@@ -50,12 +50,12 @@ Installing from the repository, rather than from the add-on's own zip, is what m
 
 ### 1. Allow unknown sources
 
-Settings (gear icon) > **System** > **Add-ons** (*Sistema > Add-on*): turn on **Unknown sources** (*Sorgenti sconosciute*)
-and confirm the warning.
+Settings (gear icon) > **System** > **Add-ons**: turn on **Unknown sources** and confirm
+the warning.
 
 ### 2. Add the download page to Kodi
 
-1. Settings > **File manager** (*Gestore file*) > **Add source** (*Aggiungi sorgente*).
+1. Settings > **File manager** > **Add source**.
 2. Select `<None>`, type this address and confirm:
 
        https://carloalbertogiordano.github.io/streamflix-kodi/
@@ -67,14 +67,14 @@ Without a keyboard, you can instead download `repository.streamflix-1.0.0.zip` f
 
 ### 3. Install the repository
 
-1. Settings > **Add-ons** (*Add-on*) > **Install from zip file** (*Installa da file zip*).
+1. Settings > **Add-ons** > **Install from zip file**.
 2. Open `streamflix`, or the folder you copied the file to, and select `repository.streamflix-1.0.0.zip`.
 3. Wait for the notification that says it is installed.
 
 ### 4. Install StreamFlix
 
-1. In the same menu: **Install from repository** (*Installa da repository*) > **StreamFlix Repository** >
-   **Video add-ons** (*Add-on video*) > **StreamFlix** > **Install**.
+1. In the same menu: **Install from repository** > **StreamFlix Repository** >
+   **Video add-ons** > **StreamFlix** > **Install**.
 2. It is about 36 MB, so give it a minute.
 
 ### 5. Open it
@@ -95,43 +95,42 @@ Everything works with a remote control, a keyboard or the Kore app.
 
 ### Sidebar
 
-From top to bottom: profile, provider, *Cerca* (search), *Home*, *Film* (movies), *Serie TV*, *Preferiti* (favorites),
-*Impostazioni* (settings).
+From top to bottom: profile, provider, Search, Home, Movies, TV series, Favorites, Settings.
 
 ### Continue watching
 
-Stop a video whenever you like: after 20 seconds it appears under *Continua a guardare*, and starts again from there.
+Stop a video whenever you like: after 20 seconds it appears under Continue watching, and starts again from there.
 A video counts as watched after 90%. When an episode is finished, the next one takes its place.
 
-To take something off the row, select it, open the options and choose *Rimuovi da Continua a guardare*.
+To take something off the row, select it, open the options and choose **Remove from Continue watching**.
 What you already watched stays marked.
 
 ### Mark as watched
 
 Open a series, then a season, select an episode and open the options:
 
-- *Segna come visto*: only this episode
-- *Segna come visto fino a qui*: this one and all those before it, in every earlier season too
+- **Mark as watched**: only this episode
+- **Mark as watched up to here**: this one and all those before it, in every earlier season too
 
 On an episode already watched, the same entries remove the marks.
 
 ### Next episode
 
-In the last 30 seconds a box offers the next episode. *Riproduci ora* plays it at once, *Nascondi* hides the box.
+In the last 30 seconds a box offers the next episode. **Play now** plays it at once, **Hide** hides the box.
 If you do nothing, it starts 3 seconds before the end. Hiding the box does not cancel this: to stop it, turn off
 automatic playback in the settings.
 
 ### Favorites
 
-Add a title with the button on its page, or from the options. In *Preferiti*, the options also offer:
+Add a title with the button on its page, or from the options. In Favorites, the options also offer:
 
-- *Ordina preferiti*: by hand, latest first, or by title
-- *Riordina preferito*: move the title with left and right, then press OK
-- *Scambia film e serie TV*: which of the two rows comes first
+- **Sort favorites**: by hand, latest first, or by title
+- **Rearrange favorite**: move the title with left and right, then press OK
+- **Swap movies and series**: which of the two rows comes first
 
 ### Profiles
 
-Select the colored square at the top of the sidebar. *Aggiungi profilo* creates a profile. To rename it, change its color or
+Select the colored square at the top of the sidebar. **Add profile** creates a profile. To rename it, change its color or
 delete it, select it and open the options. Deleting a profile also deletes its history and favorites.
 Profiles have no password.
 
@@ -140,19 +139,39 @@ Profiles have no password.
 While a video plays, open Kodi's player menu and use the audio and subtitle settings. Kore can change them too.
 Rewind is ignored, because these streams freeze: to go back, use the seek bar or the skip-back key.
 
+### On-screen names
+
+| In this guide | On screen |
+|---|---|
+| Search, Movies, TV series | Cerca, Film, Serie TV |
+| Favorites, Settings | Preferiti, Impostazioni |
+| Continue watching, Recently watched | Continua a guardare, Guardati di recente |
+| Remove from Continue watching | Rimuovi da Continua a guardare |
+| Mark as watched, up to here | Segna come visto, fino a qui |
+| Play now, Hide | Riproduci ora, Nascondi |
+| Sort favorites, Rearrange favorite | Ordina preferiti, Riordina preferito |
+| Swap movies and series | Scambia film e serie TV |
+| Add profile | Aggiungi profilo |
+| Playback and content | Riproduzione e contenuti |
+| Clear Recently watched history | Cancella cronologia Guardati di recente |
+| Custom TMDb API key | API Key TMDb personalizzata |
+| Provider address, System DNS | Dominio di (provider), DNS di sistema |
+| Backend not reachable | Backend non raggiungibile |
+| No server available | Nessun server disponibile |
+
 ## Settings
 
-Open *Impostazioni*, the last entry of the sidebar.
+Open Settings, the last entry of the sidebar.
 
 | Entry | What it does |
 |---|---|
-| *Riproduzione e contenuti* | Automatic next episode, how early it starts, and the Recently watched row |
-| *Cancella cronologia Guardati di recente* | Empties that row for the current profile and provider |
-| *DNS over HTTPS (DoH)* | Which server finds the providers' addresses. Cloudflare by default |
-| *API Key TMDb personalizzata* | Your own TMDb key, instead of the built-in one |
-| *Dominio di …* | The address of the current provider |
+| Playback and content | Automatic next episode, how early it starts, and the Recently watched row |
+| Clear Recently watched history | Empties that row for the current profile and provider |
+| DNS over HTTPS (DoH) | Which server finds the providers' addresses. Cloudflare by default |
+| Custom TMDb API key | Your own TMDb key, instead of the built-in one |
+| Provider address | The address of the current provider |
 
-If a DNS server does not answer, it is refused and the previous one stays. *DNS di sistema* uses your network's DNS, which may
+If a DNS server does not answer, it is refused and the previous one stays. **System DNS** uses your network's DNS, which may
 block some providers. DNS, TMDb key and addresses apply to all profiles.
 
 ## Updates
@@ -161,21 +180,21 @@ Kodi checks for updates by itself and installs them, as long as Settings > **Sys
 install automatically, which is the default. Your history and favorites are kept.
 
 To check right away: Settings > **Add-ons** > **Install from repository**, select **StreamFlix Repository**, open the options
-and choose **Check for updates** (*Controlla aggiornamenti*).
+and choose **Check for updates**.
 
 If you installed StreamFlix from its own zip, Kodi does not update it. Uninstall it, keep the data when Kodi asks, then
 follow the [installation](#install) from step 3.
 
 ## Troubleshooting
 
-**"Backend non raggiungibile".** The backend is still starting, or could not start. Wait half a minute and try again. Then check that
+**"Backend not reachable".** The backend is still starting, or could not start. Wait half a minute and try again. Then check that
 `setpriv --version` works in a terminal, and that the system is 64-bit x86 (`uname -m` prints `x86_64`).
 
 **A provider is empty or shows errors.** Try another one, to see whether the problem is that site. If only one fails, its site may
-be down or may have moved: open it in a browser, and if the address is new, enter it under *Dominio di …*.
+be down or may have moved: open it in a browser, and if the address is new, enter it as the provider address in Settings.
 If they all fail, try another DNS server.
 
-**"Nessun server disponibile".** None of the servers of that title works right now. Some need a full web browser to be opened, and
+**"No server available".** None of the servers of that title works right now. Some need a full web browser to be opened, and
 this version leaves it out because it does not fit in 2 GB of memory.
 
 **The trailer does not start.** Open the YouTube add-on once by itself and finish its setup.
