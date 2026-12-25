@@ -59,7 +59,8 @@ addons = ET.Element("addons")
 addons.extend([addon, ET.fromstring(REPOSITORY)])
 ET.ElementTree(addons).write(OUT / "addons.xml", encoding="UTF-8", xml_declaration=True)
 checksum(OUT / "addons.xml")
-# Kodi's file manager browses the links of this page.
+# Kodi's file manager browses the links of this page, but ignores those into subfolders.
+shutil.copy(repository, OUT)
 (OUT / "index.html").write_text(
-    '<!DOCTYPE html><title>StreamFlix for Kodi</title><a href="repository.streamflix/{0}">{0}</a>\n'.format(repository.name))
+    '<!DOCTYPE html><title>StreamFlix for Kodi</title><a href="{0}">{0}</a>\n'.format(repository.name))
 print(OUT, version)

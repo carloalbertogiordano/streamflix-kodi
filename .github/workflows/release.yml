@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore: ["**.md"]
 
 concurrency: release
 
@@ -21,9 +22,11 @@ jobs:
     outputs:
       commit: ${{ steps.upstream.outputs.commit }}
       version: ${{ steps.upstream.outputs.version }}
+      released: ${{ steps.pack.outputs.released }}
+      tag: ${{ steps.upstream.outputs.tag }}
       publish: ${{ steps.upstream.outputs.version != '' || github.event_name != 'schedule' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: upstream
@@ -33,13 +36,15 @@ jobs:
         run: |
           tag=$(gh api repos/MyLuxy/streamflix-desktop/releases/latest --jq .tag_name)
           commit=$(gh api "repos/MyLuxy/streamflix-desktop/commits/$tag" --jq .sha)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "version=$(python3 tools/bump.py "$commit")" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
       - if: steps.upstream.outputs.version != '' || github.event_name != 'schedule'
+        id: pack
         name: Build and test
         run: |
           for test in tests/test_*.py; do python3 "$test"; done
@@ -47,10 +52,19 @@ jobs:
           backend/check.sh
           ./build.sh
           python3 tools/make_repo.py "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          mkdir dist/release
+          cp dist/plugin.video.streamflix-*.zip dist/repo/repository.streamflix-*.zip dist/release
+          version=$(basename dist/release/plugin.video.streamflix-*.zip .zip)
+          echo "released=${version##*-}" >> "$GITHUB_OUTPUT"
       - if: steps.upstream.outputs.version != '' || github.event_name != 'schedule'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist/repo
+      - if: steps.upstream.outputs.version != '' || github.event_name != 'schedule'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: dist/release
 
   publish:
     needs: build
@@ -64,7 +78,7 @@ jobs:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - if: needs.build.outputs.version != ''
         name: Record the new version
         env:
@@ -77,4 +91,18 @@ jobs:
           git commit -am "Update the backend to StreamFlix Desktop ${COMMIT:0:8} ($VERSION)"
           git push
       - id: pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: Add it to the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.released }}
+          UPSTREAM: ${{ needs.build.outputs.tag }}
+        run: |
+          # A push that does not raise the version leaves its release as it is.
+          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" release/*.zip \
+            --target "$(git rev-parse HEAD)" --title "StreamFlix for Kodi $VERSION" \
+            --notes "Backend: StreamFlix Desktop $UPSTREAM. For automatic updates install repository.streamflix, as explained in the README."
