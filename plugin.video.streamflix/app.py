@@ -1,14 +1,19 @@
 """StreamFlix's TV interface as a Kodi window."""
+import os
 import re
+import tempfile
 import threading
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 import xbmc
 import xbmcaddon
 import xbmcgui
+import xbmcvfs
 
 import backend
+import backup
 import playback
 from backend import tr
 from playback import episode_title
@@ -851,6 +856,8 @@ class App(xbmcgui.WindowXML):
             (tr("Clear Recently watched history"), self.clear_recent),
             ("DNS over HTTPS (DoH)", lambda: self.load(lambda: backend.api("settings/dns"), self.dns)),
             (tr("Custom TMDb API key"), self.tmdb_key),
+            (tr("Save a backup"), self.save_backup),
+            (tr("Restore a backup"), self.restore_backup),
         ]
         if self.provider:
             choices.append((tr("Address of %s") % self.provider, lambda: self.load(
@@ -862,6 +869,53 @@ class App(xbmcgui.WindowXML):
     def kodi_settings(self):
         backend.ADDON.openSettings()
         self.restore()
+
+    def save_backup(self):
+        folder = xbmcgui.Dialog().browse(3, tr("Where to save the backup"), "files")
+        if not folder:
+            return
+        name = time.strftime("streamflix-%Y-%m-%d-%H%M.zip")
+
+        def work():
+            self.profiles.save()
+            with tempfile.TemporaryDirectory() as temp:
+                backup.save(backend.PROFILE, os.path.join(temp, name))
+                if not xbmcvfs.copy(os.path.join(temp, name), folder + name):  # It may be a network folder.
+                    raise backend.BackendError(tr("The backup could not be saved there"))
+
+        self.load(work, lambda _: self.inform(tr("Saved: %s") % name))
+
+    def restore_backup(self):
+        source = xbmcgui.Dialog().browse(1, tr("Restore a backup"), "files", ".zip")
+        question = tr("Profiles, history, favorites and settings will be replaced by those of the backup. Continue?")
+        if not source or not xbmcgui.Dialog().yesno(tr("Restore a backup"), question):
+            return
+
+        def work():
+            with tempfile.TemporaryDirectory() as temp:
+                copy = os.path.join(temp, "backup.zip")
+                try:
+                    if not xbmcvfs.copy(source, copy):
+                        raise backup.BackupError(source)
+                    settings = backup.restore(backend.PROFILE, copy)
+                except backup.BackupError as e:
+                    xbmc.log("StreamFlix: %s" % e, xbmc.LOGERROR)
+                    raise backend.BackendError(tr("This backup cannot be used. Nothing was changed"))
+            addon = xbmcaddon.Addon(backend.ID)
+            for id, value in settings.items():
+                addon.setSetting(id, value)
+            xbmcgui.Window(10000).setProperty(backend.RESTART, "1")
+            self.closed.wait(4)  # The backend that is about to close would still answer.
+            return backend.api("providers")
+
+        def done(providers):
+            self.profiles = Profiles(backend.PROFILE, tr("Default"))
+            self.open_profile()
+            self.pages = []
+            self.on_providers(providers)
+            self.inform(tr("Backup restored"))
+
+        self.load(work, done)
 
     def clear_recent(self):
         if xbmcgui.Dialog().yesno("StreamFlix", tr("Are you sure you want to clear all the Recently watched history?")):

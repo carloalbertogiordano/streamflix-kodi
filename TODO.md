@@ -4,7 +4,6 @@ What is planned, in order. Move finished features to the list in the [README](RE
 
 ## Features
 
-- [ ] Backup and restore from the add-on. Today it is a folder to copy by hand.
 - [ ] Color themes.
 
 ## To check

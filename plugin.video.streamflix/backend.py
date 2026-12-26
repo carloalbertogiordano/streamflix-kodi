@@ -22,6 +22,7 @@ PROFILE = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
 os.makedirs(PROFILE, exist_ok=True)
 
 PORT = 38917
+RESTART = "streamflix.restart"  # Kodi home window property: asks the service to start the backend again.
 BASE = "http://127.0.0.1:%d" % PORT
 HOME_CACHE_SECONDS = 1800
 SUBTITLES_KEPT = 12 * 3600

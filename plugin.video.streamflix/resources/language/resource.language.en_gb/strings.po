@@ -454,3 +454,35 @@ msgstr ""
 msgctxt "#32113"
 msgid "Lock with a PIN"
 msgstr ""
+
+msgctxt "#32114"
+msgid "Save a backup"
+msgstr ""
+
+msgctxt "#32115"
+msgid "Restore a backup"
+msgstr ""
+
+msgctxt "#32116"
+msgid "Where to save the backup"
+msgstr ""
+
+msgctxt "#32117"
+msgid "The backup could not be saved there"
+msgstr ""
+
+msgctxt "#32118"
+msgid "Saved: %s"
+msgstr ""
+
+msgctxt "#32119"
+msgid "Profiles, history, favorites and settings will be replaced by those of the backup. Continue?"
+msgstr ""
+
+msgctxt "#32120"
+msgid "This backup cannot be used. Nothing was changed"
+msgstr ""
+
+msgctxt "#32121"
+msgid "Backup restored"
+msgstr ""

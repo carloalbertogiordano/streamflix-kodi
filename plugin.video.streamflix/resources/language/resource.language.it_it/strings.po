@@ -454,3 +454,35 @@ msgstr "Togli il PIN"
 msgctxt "#32113"
 msgid "Lock with a PIN"
 msgstr "Blocca con un PIN"
+
+msgctxt "#32114"
+msgid "Save a backup"
+msgstr "Salva un backup"
+
+msgctxt "#32115"
+msgid "Restore a backup"
+msgstr "Ripristina un backup"
+
+msgctxt "#32116"
+msgid "Where to save the backup"
+msgstr "Dove salvare il backup"
+
+msgctxt "#32117"
+msgid "The backup could not be saved there"
+msgstr "Impossibile salvare il backup lì"
+
+msgctxt "#32118"
+msgid "Saved: %s"
+msgstr "Salvato: %s"
+
+msgctxt "#32119"
+msgid "Profiles, history, favorites and settings will be replaced by those of the backup. Continue?"
+msgstr "Profili, cronologia, preferiti e impostazioni saranno sostituiti da quelli del backup. Continuare?"
+
+msgctxt "#32120"
+msgid "This backup cannot be used. Nothing was changed"
+msgstr "Questo backup non è utilizzabile. Non è cambiato nulla"
+
+msgctxt "#32121"
+msgid "Backup restored"
+msgstr "Backup ripristinato"

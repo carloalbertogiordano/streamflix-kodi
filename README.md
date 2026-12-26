@@ -173,6 +173,7 @@ Open Settings, the last entry of the sidebar.
 | Playback and content | Automatic next episode, how early it starts, skipping intros (never, with a button, always; "never" also turns off the box at the credits), and the Recently watched row |
 | Clear Recently watched history | Empties that row for the current profile and provider |
 | DNS over HTTPS (DoH) | Which server finds the providers' addresses. Cloudflare by default |
+| Save a backup, Restore a backup | One zip file with profiles, history, favorites and settings, on a disk or a network folder. Restoring replaces what is there. It also holds your TMDb key, so do not share it |
 | Custom TMDb API key | Your own TMDb key, instead of the built-in one |
 | Provider address | The address of the current provider |
 
@@ -224,7 +225,7 @@ Everything stays on the device, in `~/.kodi/userdata/addon_data/plugin.video.str
 | `profiles.json` | Profile names and colors |
 | `.streamflix/` | Backend settings: DNS, TMDb key, provider addresses |
 
-To back up, close Kodi and copy that folder. The backend accepts connections only from the device itself. It contacts the
+To back up, use **Save a backup** in the settings. The backend accepts connections only from the device itself. It contacts the
 providers, their video servers, TMDb and the DNS server you chose. Unless you set
 "Skip intro" to "Never", it also asks TheIntroDB for each episode you play, sending the IMDb id, season and episode number.
 

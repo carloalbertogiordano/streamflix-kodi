@@ -502,6 +502,11 @@ def main():
                 player.queue_next()
             except Exception:  # Kodi's callbacks can end the video at any point. Leaving would take the backend down too.
                 xbmc.log("StreamFlix: %s" % traceback.format_exc(), xbmc.LOGERROR)
+            home = xbmcgui.Window(10000)
+            if home.getProperty(backend.RESTART):
+                home.clearProperty(backend.RESTART)
+                process.terminate()
+                process.wait()
             if process.poll() is not None:
                 xbmc.log("StreamFlix: backend exited with %s, restarting" % process.returncode, xbmc.LOGERROR)
                 process = start()
