@@ -22,15 +22,15 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 ## Features
 
 - Home page with featured titles, Continue watching, Recently watched and favorites
-- Movies, TV series, search, cast and filmographies, trailers
+- Movies, TV series, genres, search, cast and filmographies, trailers
 - Resume where you stopped, with progress bars and watched marks
 - Mark a series as watched up to an episode, earlier seasons included
-- Next episode played automatically, with an "up next" box
+- Next episode played automatically, or whenever you want by pausing
 - A minute of video kept ready. After an outage it goes on from the same point, in a lower quality if the connection is too slow
 - Search in one provider, or in all those of the same language at once
 - Intros of TV series skipped with a button or always, where [TheIntroDB](https://theintrodb.org) knows them
 - Profiles, each with its own provider, history and favorites
-- Audio tracks and subtitles chosen from Kodi's normal player menus
+- Audio tracks and subtitles chosen from Kodi's normal player menus, and remembered for each show
 - DNS over HTTPS, and a way to change a provider's address when its site moves
 
 The interface follows Kodi's language: Italian if Kodi is in Italian, English otherwise.
@@ -100,12 +100,15 @@ Everything works with a remote control, a keyboard or the Kore app.
 
 ### Sidebar
 
-From top to bottom: profile, provider, Search, Home, Movies, TV series, Favorites, Settings.
+From top to bottom: profile, provider, Search, Home, Movies, TV series, Genres, Favorites, Settings.
 
 ### Search
 
 After typing, choose whether to search only the current provider or all those in its language. Each provider gets a row as
 soon as it answers. Opening a title switches to its provider.
+
+If a video works badly, open the options of its title and choose **Search in the other providers**. Each provider has its own
+history, so there the title starts from the beginning.
 
 ### Continue watching
 
@@ -126,9 +129,11 @@ On an episode already watched, the same entries remove the marks.
 
 ### Next episode
 
-In the last 30 seconds a box offers the next episode. **Play now** plays it at once, **Hide** hides the box.
-If you do nothing, it starts 3 seconds before the end. Hiding the box does not cancel this: to stop it, turn off
+A box offers the next episode when the credits start, if TheIntroDB knows when, or in the last 30 seconds. **Play now** plays it
+at once, **Hide** hides the box. If you do nothing, it starts 3 seconds before the end, so scenes after the credits are not lost. Hiding the box does not cancel this: to stop it, turn off
 automatic playback in the settings.
+
+To go to the next episode at any other time, pause: the same box appears, with **Resume** already selected.
 
 ### Favorites
 
@@ -147,7 +152,9 @@ Profiles have no password.
 ### Audio and subtitles
 
 While a video plays, open Kodi's player menu and use the audio and subtitle settings. Kore can change them too.
-Rewind is ignored, because these streams freeze: to go back, use the seek bar or the skip-back key.
+What you choose for a movie or a series is kept for the next times and the next episodes.
+
+Fast forward and rewind jump 10 seconds at each press, because these streams cannot play at another speed.
 
 ## Settings
 
@@ -155,7 +162,7 @@ Open Settings, the last entry of the sidebar.
 
 | Entry | What it does |
 |---|---|
-| Playback and content | Automatic next episode, how early it starts, skipping intros (never, with a button, always), and the Recently watched row |
+| Playback and content | Automatic next episode, how early it starts, skipping intros (never, with a button, always; "never" also turns off the box at the credits), and the Recently watched row |
 | Clear Recently watched history | Empties that row for the current profile and provider |
 | DNS over HTTPS (DoH) | Which server finds the providers' addresses. Cloudflare by default |
 | Custom TMDb API key | Your own TMDb key, instead of the built-in one |
@@ -204,7 +211,7 @@ Everything stays on the device, in `~/.kodi/userdata/addon_data/plugin.video.str
 
 | File | Content |
 |---|---|
-| `streamflix.db` | History, favorites and provider of the first profile |
+| `streamflix.db` | History, favorites, languages and provider of the first profile |
 | `streamflix-<id>.db` | The same, for each other profile |
 | `profiles.json` | Profile names and colors |
 | `.streamflix/` | Backend settings: DNS, TMDb key, provider addresses |
