@@ -110,6 +110,7 @@ for expected in (40, 40):
         time.sleep(0.01)
     assert len(window.page["shows"]) == expected == len(window.cards[app.GRID])
 assert window.page["more"] is None, "the pages are over"
+grid.selectItem.assert_called_with(19)  # Adding items sends Kodi back to the first one.
 
 window.search_all = lambda query, providers: searched.append((query, providers))
 searched = []

@@ -671,7 +671,10 @@ class App(xbmcgui.WindowXML):
                 if self.page is page and not self.closed.is_set():
                     cards = [Card.of(s) for s in new]
                     self.cards[id] += cards
-                    grid.addItems(self.items(cards))
+                    items = self.items(cards)
+                    position = grid.getSelectedPosition()
+                    grid.addItems(items)
+                    grid.selectItem(position)  # Kodi goes back to the first one.
 
         threading.Thread(target=run, daemon=True).start()
 
