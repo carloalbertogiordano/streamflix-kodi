@@ -155,7 +155,8 @@ def provider_card(focused):
 def avatar(x, y, size, font):
     """A colored square with the initial in Label2."""
     return (image(x, y, size, size, '<texture border="8">rounded.png</texture>', "<colordiffuse>%s</colordiffuse>" % item("color"))
-            + label(x, y, size, size, "$INFO[ListItem.Label2]", font, extra="<align>center</align><aligny>center</aligny>"))
+            + label(x, y, size, size, "$INFO[ListItem.Label2]", font,
+                    extra="<align>center</align><aligny>center</aligny><selectedcolor>FFFFFFFF</selectedcolor>"))
 
 
 def profile_card(focused):
@@ -227,7 +228,7 @@ def page():
             + rows))
 
 
-THEME = {  # The default colors, which themes.py replaces.
+THEME = {  # The default colors, which themes.py replaces. In Kodi's home window, as colors are not looked up in this one while a dialog is open.
     "<colordiffuse>FF181818": "background", "<colordiffuse>B8181818": "shade", "<colordiffuse>" + ACCENT: "accent",
     "<textcolor>FFFFFFFF": "text", "<textcolor>B3FFFFFF": "secondary",
 }
@@ -236,7 +237,7 @@ THEME = {  # The default colors, which themes.py replaces.
 def themed(xml):
     for default, name in THEME.items():
         assert default in xml, default
-        xml = xml.replace(default, default[:-8] + prop("theme." + name))
+        xml = xml.replace(default, default[:-8] + "$INFO[Window(home).Property(streamflix.theme.%s)]" % name)
     return xml
 
 

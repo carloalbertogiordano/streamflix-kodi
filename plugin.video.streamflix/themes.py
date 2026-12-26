@@ -1,4 +1,4 @@
-"""StreamFlix's color themes: background, highlight, text and secondary text. The skin reads them as window properties."""
+"""StreamFlix's color themes: background, highlight, text and secondary text. The skin reads them from Kodi's home window."""
 DEFAULT = "default"
 THEMES = {
     DEFAULT: ("FF181818", "FFFFFFFF", "FFFFFFFF", "B3FFFFFF"),
@@ -16,5 +16,5 @@ THEMES = {
 
 def properties(name):
     background, accent, text, secondary = THEMES.get(name, THEMES[DEFAULT])
-    return {"theme.background": background, "theme.shade": "B8" + background[2:], "theme.accent": accent,
-            "theme.text": text, "theme.secondary": secondary}
+    return {"streamflix.theme." + name: color for name, color in (
+        ("background", background), ("shade", "B8" + background[2:]), ("accent", accent), ("text", text), ("secondary", secondary))}

@@ -123,7 +123,7 @@ class App(xbmcgui.WindowXML):
 
     def draw_theme(self):
         for name, color in themes.properties(self.store.pref("theme")).items():
-            self.setProperty(name, color)
+            xbmcgui.Window(10000).setProperty(name, color)
 
     # Kodi callbacks
 
