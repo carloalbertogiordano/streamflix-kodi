@@ -4,7 +4,6 @@ What is planned, in order. Move finished features to the list in the [README](RE
 
 ## Ready, to be tried in Kodi and released
 
-- [ ] **Skip intro** (0.5.0): the button, the "always" setting and the jump, during a real episode.
 - [ ] **Slow or broken streams** (0.5.0): a minute of video ready ahead, automatic quality, automatic pause, and resuming for as
   long as it takes. Tried with a fake server; a whole episode on a bad connection is still to see.
 
@@ -24,7 +23,7 @@ What is planned, in order. Move finished features to the list in the [README](RE
 ## To check
 
 - [ ] Automatic next episode with a real series.
-- [ ] Audio language and subtitles kept in the next episode.
+- [ ] Subtitles kept in the next episode. The audio language seems to be.
 - [ ] Providers in other languages, up to playback.
 - [ ] Installing from scratch by following the README.
 - [ ] The automatic update when StreamFlix Desktop has a new release.
