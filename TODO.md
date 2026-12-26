@@ -10,11 +10,12 @@ Nothing planned.
 
 - [ ] Playback in the providers that only have recent titles. The film ones with a public-domain title play it: AnyMovie, SFlix,
   StreamingCommunity (IT, EN), TMDB (IT, EN, DE), FrenchStream, Kinoking.
-- [ ] The automatic update when StreamFlix Desktop has a new release.
 
 ## Known limits
 
 - Video servers that need a browser are left out: a browser does not fit in 2 GB of memory.
 - Linux x86-64 only.
+- GitHub turns off the daily check for new StreamFlix Desktop releases after 60 days without a commit here. It has to be turned on
+  again from the Actions tab.
 - Most providers have one video server only, so there is no choice of server: another provider is the alternative.
 - Intro times are reported by volunteers: few Italian series, and they can be wrong for a different cut of the episode.
