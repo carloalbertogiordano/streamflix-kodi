@@ -414,3 +414,15 @@ msgstr ""
 msgctxt "#32103"
 msgid "Waiting for the video…"
 msgstr ""
+
+msgctxt "#32104"
+msgid "Genres"
+msgstr ""
+
+msgctxt "#32105"
+msgid "No genres in this provider"
+msgstr ""
+
+msgctxt "#32106"
+msgid "Search in the other providers"
+msgstr ""

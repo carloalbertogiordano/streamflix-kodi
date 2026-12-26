@@ -26,7 +26,11 @@ answers = {"A": [{"type": "movie", "id": "1", "title": "Film"}], "B": [], "C": b
            "D": [{"type": "tv", "id": "1", "title": "Serie"}, {"type": "tv", "id": "2", "title": "Serie 2"}]}
 
 
-def api(path, provider, q):
+def api(path, provider, q=None, page=1, id=None):
+    if path == "genre":
+        return {"items": pages.get(page, [])}
+    if path == "genres":
+        return [{"id": "g", "name": "Horror"}]
     if isinstance(answers[provider], Exception):
         raise answers[provider]
     return answers[provider]
@@ -82,4 +86,32 @@ window.search_all("x", ["A", "D"])
 while properties["empty"] != "No results" and time.time() < deadline:
     time.sleep(0.01)
 assert properties["empty"] == "No results"
+
+# Genres, and their next pages.
+pages = {n: [{"type": "movie", "id": "%d-%d" % (n, i), "title": "T"} for i in range(20)] for n in (1, 2)}
+window.load = lambda work, done: done(work())
+select.return_value = 0
+window.open_section("genres")
+grid = controls[app.GRID]
+grid.size.return_value, grid.getSelectedPosition.return_value = 20, 0
+assert window.page["title"] == "Horror" and len(window.page["shows"]) == 20
+window.load_more(app.GRID)
+assert not window.page.get("loading"), "not before the end is near"
+grid.getSelectedPosition.return_value = 19
+window.load_more(app.SIDEBAR)
+assert not window.page.get("loading"), "only from the grid"
+for expected in (40, 40):
+    window.load_more(app.GRID)
+    while window.page.get("loading"):
+        time.sleep(0.01)
+    assert len(window.page["shows"]) == expected == len(window.cards[app.GRID])
+assert window.page["more"] is None, "the pages are over"
+
+window.search_all = lambda query, providers: searched.append((query, providers))
+searched = []
+window.provider = "A"
+window.selected = lambda id: app.Card.of({"type": "movie", "id": "9", "title": "Film (2020) [HD]"})
+app.xbmcgui.Dialog.return_value.contextmenu.side_effect = lambda labels: labels.index("Search in the other providers")
+window.options()
+assert searched == [("Film", ["B", "C", "D"])]
 print("ok")

@@ -15,6 +15,10 @@ STEPS = 20
 X = 150  # Left edge of the content, right of the sidebar.
 
 
+GENRES = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">%s</svg>""" % "".join(
+    '<rect x="%s" y="%s" width="6.6" height="6.6" rx="1.4"/>' % (x, y) for x in (4.6, 12.8) for y in (4.6, 12.8))
+
+
 def textures():
     media = OUT / "media"
     media.mkdir(parents=True, exist_ok=True)
@@ -27,6 +31,8 @@ def textures():
         svg = svg.replace("@android:color/white", "#FFFFFF").replace("android:fillColor", "fill")
         svg = re.sub(r'\s(xmlns:)?android(:\w+)?="[^"]*"', "", svg)
         subprocess.run(["rsvg-convert", "-w", "96", "-h", "96", "-o", media / (name + ".png")], input=svg.encode(), check=True)
+
+    subprocess.run(["rsvg-convert", "-w", "96", "-h", "96", "-o", media / "genres.png"], input=GENRES.encode(), check=True)
 
     def shape(name, size, draw):
         big = Image.new("RGBA", (size[0] * 4, size[1] * 4))
@@ -236,7 +242,7 @@ def next_episode():
         label(x + 232, y + 76, 380, 34, prop("title"), "font27", extra="<scroll>true</scroll>"),
         label(x + 232, y + 108, 380, 30, prop("countdown"), "font25_title", "B3FFFFFF"),
         button(10, x + 20, y + 150, 290, tr("Play now"), nav(left=None, right=11)),
-        button(11, x + 326, y + 150, 286, tr("Hide"), nav(left=10)),
+        button(11, x + 326, y + 150, 286, prop("hide"), nav(left=10)),
     ])
 
 
@@ -262,7 +268,7 @@ def window():
                                            "<orientation>horizontal</orientation><focusposition>0</focusposition>")),
         label(X, 480, 1620, 60, prop("empty"), "font32", "B3FFFFFF", "<align>center</align>"),
         # Drawn last, so the names shown next to the icons stay on top.
-        '<control type="group">' + container("list", 10, 20, 156, 400, 768, 400, 96, sidebar_item, nav(left=None, right=99)) + "</control>",
+        '<control type="group">' + container("list", 10, 20, 108, 400, 864, 400, 96, sidebar_item, nav(left=None, right=99)) + "</control>",
         '<control type="button" id="99"><left>-10</left><width>1</width><height>1</height><label></label><texturefocus/><texturenofocus/></control>',
         '<control type="group"><visible>!String.IsEmpty(Window.Property(busy))</visible><animation effect="fade" delay="300" time="200">Visible</animation>'
         + image(870, 450, 180, 180, '<texture border="8" colordiffuse="C0000000">rounded.png</texture>')

@@ -414,3 +414,15 @@ msgstr "Nessuna risposta da: %s"
 msgctxt "#32103"
 msgid "Waiting for the video…"
 msgstr "In attesa del video…"
+
+msgctxt "#32104"
+msgid "Genres"
+msgstr "Generi"
+
+msgctxt "#32105"
+msgid "No genres in this provider"
+msgstr "Nessun genere in questo provider"
+
+msgctxt "#32106"
+msgid "Search in the other providers"
+msgstr "Cerca negli altri provider"

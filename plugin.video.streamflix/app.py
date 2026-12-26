@@ -1,4 +1,5 @@
 """StreamFlix's TV interface as a Kodi window."""
+import re
 import threading
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -39,6 +40,7 @@ SECTIONS = [
     ("home", tr("Home"), "ic_menu_home.png"),
     ("movies", tr("Movies"), "ic_menu_movie.png"),
     ("tvshows", tr("TV series"), "ic_menu_tv.png"),
+    ("genres", tr("Genres"), "genres.png"),
     ("favorites", tr("Favorites"), "ic_favorite_enable.png"),
     ("settings", tr("Settings"), "ic_menu_settings.png"),
 ]
@@ -132,8 +134,8 @@ class App(xbmcgui.WindowXML):
                 self.options()
             elif self.getFocusId() == HERO_BUTTON and id == xbmcgui.ACTION_MOVE_RIGHT:
                 self.show_hero(self.hero + 1)
-            elif self.getFocusId() == GRID:
-                self.load_more()
+            else:
+                self.load_more(self.getFocusId())
 
     def onClick(self, id):
         with self.lock:
@@ -237,20 +239,33 @@ class App(xbmcgui.WindowXML):
             if everywhere:
                 self.search_all(query, everywhere)
             elif query and everywhere is not None:
-                self.load(lambda: backend.api("search", provider=self.provider, q=query),
-                          lambda shows: self.push({"view": "grid", "section": section, "shows": shows,
-                                                   "title": tr("Results for “%s”") % query}, reset=True))
+                self.open_grid(section, tr("Results for “%s”") % query, "search", q=query)
+        elif section == "genres":
+            self.load(lambda: backend.api("genres", provider=self.provider), self.choose_genre)
         else:
-            title = dict((s[0], s[1]) for s in SECTIONS)[section]
-            self.load(lambda: backend.api(section, provider=self.provider, page=1),
-                      lambda shows: self.push({"view": "grid", "section": section, "shows": shows, "title": title,
-                                               "more": section, "number": 1}, reset=True))
+            self.open_grid(section, dict((s[0], s[1]) for s in SECTIONS)[section], section)
+
+    def open_grid(self, section, title, path, **params):
+        """A page of titles, with more of them as the user scrolls."""
+        provider = self.provider
+
+        def more(number):
+            found = backend.api(path, provider=provider, page=number, **params)
+            return found["items"] if path == "genre" else found
+
+        self.load(lambda: more(1), lambda shows: self.push({"view": "grid", "section": section, "shows": shows, "title": title,
+                                                            "more": more, "number": 1}, reset=True))
+
+    def choose_genre(self, genres):
+        if not genres:
+            return self.inform(tr("No genres in this provider"))
+        picked = xbmcgui.Dialog().select(tr("Genres"), [g["name"] for g in genres])
+        if picked >= 0:
+            self.open_grid("genres", genres[picked]["name"], "genre", id=genres[picked]["id"])
 
     def search_everywhere(self):
         """The providers to search, none for just the current one, or None if the user goes back."""
-        current = next((p for p in self.providers if p["name"] == self.provider), None)
-        similar = [p["name"] for p in self.providers  # Empty if the list did not load.
-                   if p["language"] == current["language"] and p["iptv"] == current["iptv"]]
+        similar = self.similar(self.provider)
         if len(similar) < 2:
             return []
         picked = xbmcgui.Dialog().select(tr("Search in"), [self.provider, tr("All %d providers in this language") % len(similar)],
@@ -259,6 +274,11 @@ class App(xbmcgui.WindowXML):
             return None
         self.store.set_pref("search_all", "1" if picked else "")
         return similar if picked else []
+
+    def similar(self, provider):
+        """The providers of the same kind and language, this one included. None if the list did not load."""
+        current = next((p for p in self.providers if p["name"] == provider), None)
+        return [p["name"] for p in self.providers if p["language"] == current["language"] and p["iptv"] == current["iptv"]]
 
     def search_all(self, query, providers):
         """One row per provider, added below the others as soon as it answers, so nothing moves under the cursor."""
@@ -387,8 +407,12 @@ class App(xbmcgui.WindowXML):
         if card.video:
             self.play(card)
         elif show["type"] == "person":
+            provider = self.provider
             self.load(lambda: backend.api("people", provider=self.provider, id=show["id"]),
-                      lambda person: self.push({"view": "detail", "show": show, "person": person}))
+                      lambda person: self.push({
+                          "view": "detail", "show": show, "person": person, "shows": person["filmography"], "list": FIRST_ROW,
+                          "more": lambda number: backend.api("people", provider=provider, id=show["id"], page=number)["filmography"],
+                          "number": 1}))
         elif card.season is not None:
             self.load(lambda: backend.episodes(self.provider, show, card.season),
                       lambda episodes: self.push({"view": "season", "show": show, "season": card.season, "episodes": episodes}))
@@ -612,16 +636,18 @@ class App(xbmcgui.WindowXML):
         if not page["shows"]:
             self.setProperty("empty", tr("No results"))
 
-    def load_more(self):
+    def load_more(self, id):
         page = self.page
-        grid = self.getControl(GRID)
-        if not page.get("more") or page.get("loading") or grid.getSelectedPosition() < grid.size() - 18:
+        if not page.get("more") or page.get("loading") or id != page.get("list", GRID):
+            return
+        grid = self.getControl(id)
+        if grid.getSelectedPosition() < grid.size() - 18:
             return
         page["loading"] = True
 
         def run():
             try:
-                shows = backend.api(page["more"], provider=self.provider, page=page["number"] + 1)
+                shows = page["more"](page["number"] + 1)
             except backend.BackendError as e:
                 xbmc.log("StreamFlix: %s" % e, xbmc.LOGWARNING)
                 shows = []
@@ -636,7 +662,7 @@ class App(xbmcgui.WindowXML):
                 page["shows"] += new
                 if self.page is page and not self.closed.is_set():
                     cards = [Card.of(s) for s in new]
-                    self.cards[GRID] += cards
+                    self.cards[id] += cards
                     grid.addItems(self.items(cards))
 
         threading.Thread(target=run, daemon=True).start()
@@ -864,6 +890,10 @@ class App(xbmcgui.WindowXML):
             favorite = (show["type"], show["id"]) in self.store.badges(provider)[0]
             choices.append((tr("Remove from favorites") if favorite else tr("Add to favorites"),
                             lambda: self.change(lambda: self.store.toggle_favorite(provider, show))))
+        others = [name for name in self.similar(provider) if name != provider]
+        if others:
+            title = re.sub(r"\s*[(\[].*?[)\]]", "", show["title"]) or show["title"]  # "Title (2020) [HD]"
+            choices.append((tr("Search in the other providers"), lambda: self.search_all(title, others)))
         if video:
             choices.append((tr("Mark as not watched") if watched else tr("Mark as watched"),
                             lambda: self.change(lambda: self.store.mark(provider, show, [video], not watched))))
