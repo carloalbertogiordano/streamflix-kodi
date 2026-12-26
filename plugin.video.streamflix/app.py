@@ -15,6 +15,7 @@ import xbmcvfs
 import backend
 import backup
 import playback
+import themes
 from backend import tr
 from playback import episode_title
 from profiles import COLORS, NAME_LENGTH, Profiles
@@ -118,6 +119,11 @@ class App(xbmcgui.WindowXML):
         self.store = Store(self.profiles.database())
         self.provider = self.store.pref("provider")
         self.locked = "pin" in self.profiles.current
+        self.draw_theme()
+
+    def draw_theme(self):
+        for name, color in themes.properties(self.store.pref("theme")).items():
+            self.setProperty(name, color)
 
     # Kodi callbacks
 
@@ -853,6 +859,7 @@ class App(xbmcgui.WindowXML):
     def settings(self):
         choices = [
             (tr("Playback and content"), self.kodi_settings),
+            (tr("Color theme"), self.choose_theme),
             (tr("Clear Recently watched history"), self.clear_recent),
             ("DNS over HTTPS (DoH)", lambda: self.load(lambda: backend.api("settings/dns"), self.dns)),
             (tr("Custom TMDb API key"), self.tmdb_key),
@@ -869,6 +876,15 @@ class App(xbmcgui.WindowXML):
     def kodi_settings(self):
         backend.ADDON.openSettings()
         self.restore()
+
+    def choose_theme(self):
+        names = list(themes.THEMES)
+        current = self.store.pref("theme")
+        picked = xbmcgui.Dialog().select(tr("Color theme"), [tr("Default")] + names[1:],
+                                         preselect=names.index(current) if current in names else 0)
+        if picked >= 0:
+            self.store.set_pref("theme", names[picked])
+            self.draw_theme()
 
     def save_backup(self):
         folder = xbmcgui.Dialog().browse(3, tr("Where to save the backup"), "files")

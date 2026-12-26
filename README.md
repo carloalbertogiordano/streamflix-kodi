@@ -171,6 +171,7 @@ Open Settings, the last entry of the sidebar.
 | Entry | What it does |
 |---|---|
 | Playback and content | Automatic next episode, how early it starts, skipping intros (never, with a button, always; "never" also turns off the box at the credits), and the Recently watched row |
+| Color theme | The ten color themes of StreamFlix, one per profile |
 | Clear Recently watched history | Empties that row for the current profile and provider |
 | DNS over HTTPS (DoH) | Which server finds the providers' addresses. Cloudflare by default |
 | Save a backup, Restore a backup | One zip file with profiles, history, favorites and settings, on a disk or a network folder. Restoring replaces what is there. It also holds your TMDb key, so do not share it |

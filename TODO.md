@@ -4,7 +4,7 @@ What is planned, in order. Move finished features to the list in the [README](RE
 
 ## Features
 
-- [ ] Color themes.
+Nothing planned.
 
 ## To check
 

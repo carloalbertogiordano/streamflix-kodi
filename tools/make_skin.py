@@ -12,6 +12,7 @@ OUT = ROOT / "plugin.video.streamflix/resources/skins/Default"
 ROWS = 24  # Kodi cannot create lists at runtime: this is the most rows a page can show.
 DOTS = 10
 STEPS = 20
+ACCENT = "FFFEFEFE"  # White, but not the same as the white that stays white in every theme.
 X = 150  # Left edge of the content, right of the sidebar.
 
 
@@ -52,7 +53,7 @@ def textures():
     for x in range(256):
         for y in range(144):
             # StreamFlix fades from the left; the bottom fade keeps the row titles readable.
-            fade.putpixel((x, y), (0x18, 0x18, 0x18, int(255 * min(1, max(1 - x / 150, 0.15, (y - 80) / 64)))))
+            fade.putpixel((x, y), (255, 255, 255, int(255 * min(1, max(1 - x / 150, 0.15, (y - 80) / 64)))))
     fade.save(media / "gradient.png")
 
 
@@ -78,8 +79,11 @@ def textbox(x, y, w, h, text, font="font27", color="B3FFFFFF"):
 
 def button(id, x, y, w, text, nav, icon=""):
     colors = "<textcolor>FFFFFFFF</textcolor><focusedcolor>FF000000</focusedcolor>"
-    return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%s</width><height>74</height>'
-            '<texturefocus border="36" colordiffuse="FFFFFFFF">pill.png</texturefocus>'
+    # Kodi reads the color of a button's own texture only once, so a theme could not change it.
+    return (image(x, y, w, 74, '<texture border="36">pill.png</texture>',
+                  "<colordiffuse>%s</colordiffuse><visible>Control.HasFocus(%d)</visible>" % (ACCENT, id))
+            + '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%s</width><height>74</height>'
+            '<texturefocus/>'
             '<texturenofocus border="36" colordiffuse="FF404040">pill.png</texturenofocus>'
             '<font>font32</font>%s<align>center</align><aligny>center</aligny><textoffsetx>36</textoffsetx><label>%s</label>%s</control>'
             % (id, x, y, w, colors, text, nav))
@@ -110,7 +114,7 @@ def card(w, poster_w, poster_h, texts, focused, aspect="scale"):
         image(24, poster_h - 20, poster_w - 32, 8, item("progress"), has("progress")),
     ] + texts
     if focused:
-        parts.append(image(2, 2, poster_w + 12, poster_h + 12, '<texture border="8">border.png</texture>', "<visible>Control.HasFocus(@id)</visible>"))
+        parts.append(image(2, 2, poster_w + 12, poster_h + 12, '<texture border="8">border.png</texture>', "<colordiffuse>%s</colordiffuse><visible>Control.HasFocus(@id)</visible>" % ACCENT))
     return "".join(parts)
 
 
@@ -156,11 +160,11 @@ def avatar(x, y, size, font):
 
 def profile_card(focused):
     return (avatar(8, 8, 266, "font60") + label(8, 288, 266, 40, "$INFO[ListItem.Label]", "font27", extra="<align>center</align>")
-            + (image(2, 2, 278, 278, '<texture border="8">border.png</texture>', "<visible>Control.HasFocus(@id)</visible>") if focused else ""))
+            + (image(2, 2, 278, 278, '<texture border="8">border.png</texture>', "<colordiffuse>%s</colordiffuse><visible>Control.HasFocus(@id)</visible>" % ACCENT) if focused else ""))
 
 
 def sidebar_item(focused):
-    back = ('<control type="image"><width>88</width><height>88</height><texture border="8" colordiffuse="%s">rounded.png</texture>%s</control>')
+    back = ('<control type="image"><width>88</width><height>88</height><texture border="8">rounded.png</texture><colordiffuse>%s</colordiffuse>%s</control>')
     icon = lambda color, visible: image(22, 22, 44, 44, "$INFO[ListItem.Icon]", "<aspectratio>keep</aspectratio><colordiffuse>%s</colordiffuse>%s" % (color, visible))
     logo = (image(12, 12, 64, 64, item("logo"), "<aspectratio>keep</aspectratio>")
             + '<control type="group">%s%s</control>' % (has("color"), avatar(12, 12, 64, "font32")))
@@ -168,7 +172,7 @@ def sidebar_item(focused):
         return back % ("FF303030", "<visible>ListItem.IsSelected</visible>") + icon("FFFFFFFF", "") + logo
     here = "<visible>Control.HasFocus(10)</visible>"
     away = "<visible>!Control.HasFocus(10)</visible>"
-    return (back % ("FFFFFFFF", here) + back % ("FF303030", "<visible>!Control.HasFocus(10) + ListItem.IsSelected</visible>")
+    return (back % (ACCENT, here) + back % ("FF303030", "<visible>!Control.HasFocus(10) + ListItem.IsSelected</visible>")
             + icon("FF000000", here) + icon("FFFFFFFF", away) + logo
             + '<control type="group"><visible>Control.HasFocus(10)</visible>'
             + image(100, 14, 280, 60, '<texture border="8" colordiffuse="F0303030">rounded.png</texture>')
@@ -223,6 +227,19 @@ def page():
             + rows))
 
 
+THEME = {  # The default colors, which themes.py replaces.
+    "<colordiffuse>FF181818": "background", "<colordiffuse>B8181818": "shade", "<colordiffuse>" + ACCENT: "accent",
+    "<textcolor>FFFFFFFF": "text", "<textcolor>B3FFFFFF": "secondary",
+}
+
+
+def themed(xml):
+    for default, name in THEME.items():
+        assert default in xml, default
+        xml = xml.replace(default, default[:-8] + prop("theme." + name))
+    return xml
+
+
 def save(name, body, attributes=""):
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Generated by tools/make_skin.py -->\n<window%s><coordinates><left>0</left>'
            '<top>0</top></coordinates><controls>\n%s\n</controls></window>\n' % (attributes, "\n".join(body)))
@@ -256,7 +273,7 @@ def window():
         image(0, 0, 1920, 1080, "white.png", "<colordiffuse>FF181818</colordiffuse>"),
         '<control type="group"><visible>String.IsEqual(Window.Property(view),home) | String.IsEqual(Window.Property(view),detail) | String.IsEqual(Window.Property(view),season)</visible>'
         + image(0, 0, 1920, 1080, '<texture background="true">%s</texture>' % prop("background"), "<aspectratio>scale</aspectratio><fadetime>400</fadetime>")
-        + image(0, 0, 1920, 1080, "gradient.png")
+        + image(0, 0, 1920, 1080, "gradient.png", "<colordiffuse>FF181818</colordiffuse>")
         # Details cover the whole width, so the picture has to be darker than behind the hero.
         + image(0, 0, 1920, 1080, "white.png", "<colordiffuse>B8181818</colordiffuse><visible>!String.IsEqual(Window.Property(view),home)</visible>")
         + "</control>",
@@ -276,7 +293,7 @@ def window():
                         '<animation effect="fade" start="20" end="100" time="450" delay="%d" pulse="true" condition="true">Conditional</animation>' % (150 * i))
                   for i in range(3)) + "</control>",
     ]
-    save("streamflix.xml", body)
+    save("streamflix.xml", [themed("\n".join(body))])
 
 
 textures()

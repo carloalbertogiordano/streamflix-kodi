@@ -486,3 +486,7 @@ msgstr "Questo backup non è utilizzabile. Non è cambiato nulla"
 msgctxt "#32121"
 msgid "Backup restored"
 msgstr "Backup ripristinato"
+
+msgctxt "#32122"
+msgid "Color theme"
+msgstr "Tema colori"
