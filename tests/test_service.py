@@ -375,4 +375,12 @@ player.onPlayBackEnded()
 loop(5)
 assert starts == [(1, 950)]
 player.give_up()
+update = service.xbmc.executebuiltin
+update.reset_mock()
+player.isPlaying = lambda: playing
+day = None
+for hour, yday, playing, expected in ((5, 1, False, 0), (6, 1, True, 0), (6, 1, False, 1), (6, 1, False, 1), (6, 2, False, 2)):
+    service.time.localtime = lambda: MagicMock(tm_hour=hour, tm_yday=yday)
+    day = service.look_for_updates(player, day)
+    assert update.call_count == expected, "once a day, at six, not during a video"
 print("ok")

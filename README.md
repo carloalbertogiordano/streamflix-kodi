@@ -31,6 +31,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Intros of TV series skipped with a button or always, where [TheIntroDB](https://theintrodb.org) knows them
 - Profiles, each with its own provider, history and favorites, and a PIN if you like
 - Audio tracks and subtitles chosen from Kodi's normal player menus, and remembered for each show
+- Color themes, and a backup of everything in one file
 - DNS over HTTPS, and a way to change a provider's address when its site moves
 
 The interface follows Kodi's language: Italian if Kodi is in Italian, English otherwise.
@@ -185,6 +186,9 @@ block some providers. DNS, TMDb key and addresses apply to all profiles.
 
 Kodi checks for updates by itself and installs them, as long as Settings > **System** > **Add-ons** > **Updates** is set to
 install automatically, which is the default. Your history and favorites are kept.
+
+Installing an update stops the video that is playing. If the device stays on, StreamFlix has Kodi check at six in the morning, when nothing is
+playing, so this should not happen in the evening.
 
 To check right away: Settings > **Add-ons** > **Install from repository**, select **StreamFlix Repository**, open the options
 and choose **Check for updates**.

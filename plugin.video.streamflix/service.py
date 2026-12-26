@@ -22,6 +22,7 @@ PREPARE_NEXT = 60
 OFFER_NEXT = 30
 ENDED = 6  # Seconds. With more left than this, the video broke off.
 SKIP = 10  # Seconds.
+UPDATES_AT = 6
 RETRY_AFTER = 60  # A video that breaks again sooner than this is tried again more and more slowly.
 CLOSING = 5  # Kodi may report the end of a replaced video more than once.
 OPENING = 40  # Time for a video to start before trying again.
@@ -484,6 +485,15 @@ def start():
     )
 
 
+def look_for_updates(player, day):
+    """Once a day, early. Kodi looks 24 hours after the last time, and an update in the evening would stop the video."""
+    now = time.localtime()
+    if now.tm_hour != UPDATES_AT or now.tm_yday == day or player.isPlaying():
+        return day
+    xbmc.executebuiltin("UpdateAddonRepos")
+    return now.tm_yday
+
+
 def main():
     # Kodi drops the executable bits when it installs an addon from a zip.
     for path in ("bin/streamflix-backend", "lib/runtime/lib/jspawnhelper"):
@@ -494,6 +504,7 @@ def main():
     monitor = xbmc.Monitor()
     player = Player()
     process = start()
+    day = None
     try:
         while not monitor.waitForAbort(1):
             try:
@@ -502,6 +513,7 @@ def main():
                 player.queue_next()
             except Exception:  # Kodi's callbacks can end the video at any point. Leaving would take the backend down too.
                 xbmc.log("StreamFlix: %s" % traceback.format_exc(), xbmc.LOGERROR)
+            day = look_for_updates(player, day)
             home = xbmcgui.Window(10000)
             if home.getProperty(backend.RESTART):
                 home.clearProperty(backend.RESTART)
