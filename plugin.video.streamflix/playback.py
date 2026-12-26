@@ -1,5 +1,6 @@
 """Starts a video. Used by the interface and, for the next episode, by the service."""
 import json
+import re
 
 import xbmc
 import xbmcgui
@@ -26,6 +27,8 @@ def start(store, provider, show, video, stream, position=None):
     item.setArt({"poster": backend.image(show.get("poster")), "thumb": backend.image(show.get("poster")),
                  "fanart": backend.image(show.get("banner"))})
     tag = item.getVideoInfoTag()
+    if re.match(r"\d{4}", show.get("released") or ""):
+        tag.setYear(int(show["released"][:4]))  # For subtitle add-ons, as titles are not unique.
     if show["type"] == "movie":
         tag.setMediaType("movie")
         tag.setTitle(show["title"])
