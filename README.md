@@ -26,7 +26,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Resume where you stopped, with progress bars and watched marks
 - Mark a series as watched up to an episode, earlier seasons included
 - Next episode played automatically, with an "up next" box
-- A minute of video kept ready, with a quality that follows the connection. After an outage it goes on from the same point
+- A minute of video kept ready. After an outage it goes on from the same point, in a lower quality if the connection is too slow
 - Search in one provider, or in all those of the same language at once
 - Intros of TV series skipped with a button or always, where [TheIntroDB](https://theintrodb.org) knows them
 - Profiles, each with its own provider, history and favorites

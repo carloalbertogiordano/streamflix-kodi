@@ -140,14 +140,60 @@ player.current = {"url": "u"}
 states = [(0, 30), (2, 5), (4, 0), (9, 0), (0, 5), (0, 14), (0, 14)]
 seen = []
 for waiting, ahead in states:
-    backend.buffered = lambda url: {"waiting": waiting, "ahead": ahead}
+    backend.buffered = lambda url: {"waiting": waiting, "ahead": ahead, "arriving": False, "lower": None}
     player.hold()
     seen.append(paused[0])
 assert seen == [False, False, True, True, True, False, False], "pauses until enough video is ready"
 paused[0] = True
 player.hold()
 assert paused[0], "the user's own pause is respected"
+
+paused[0] = False
 player.current = None
+player.held_at = -1000
+started.clear()
+video = {"season": 1, "number": 1, "episode_id": "e11", "title": "T"}
+
+
+def slow(seconds, arriving=True, lower=1200000):
+    if not player.current:
+        player.current = {"url": "u", "provider": "P", "show": SHOW, "video": video, "position": 500, "duration": 1000, "saved": 500}
+    backend.buffered = lambda url: {"waiting": 4, "ahead": 0, "arriving": arriving, "lower": lower}
+    for _ in range(seconds):
+        clock[0] += 1
+        if player.current:
+            player.poll()
+            if player.lowering:
+                player.lowering[1].result()
+
+
+streams = []
+playback.start = lambda store, provider, show, video, stream: streams.append(stream[0])
+backend.resolve = lambda provider, show, video: (backend.BASE + "/manifest.m3u8?token=t", True, [])
+slow(6)
+assert paused[0] and not streams, "a short pause is not enough"
+slow(30, arriving=False)
+assert not streams, "a lower quality does not help when nothing arrives"
+slow(30, lower=None)
+assert not streams, "nor is there always one"
+slow(5)
+assert streams == [backend.BASE + "/manifest.m3u8?token=t&max=1200000"]
+player.replaced_at = clock[0]
+player.onPlayBackStopped()
+player.onPlayBackStopped()
+assert player.lost and player.lost["max"] == 1200000, "closing the old stream is not the user stopping"
+clock[0] += 10
+player.onPlayBackStopped()
+assert not player.lost, "this is"
+assert backend.limit(streams[0]) == 1200000 and backend.limit(backend.BASE + "/manifest.m3u8?token=t") == 0
+paused[0] = player.held = False
+slow(4)
+assert len(streams) == 2, "short pauses add up"
+assert service.affordable(backend.BASE) == 1200000
+backend.buffered = lambda url: None
+assert service.affordable(streams[0]) == 1200000 and service.affordable(backend.BASE) == 0
+player.current = player.lowering = None
+player.held = False
 backend.buffered = lambda url: None
 
 seeks = []
@@ -180,4 +226,16 @@ assert intro(1, 70, 75, choice="hide") == ([True, False], [])
 assert intro(2, 50, 70, 65) == ([False, False, False], [90]), "once: rewinding shows the intro"
 backend.intro = lambda provider, show, video: None
 assert intro(2, 70) == ([False], [])
+# The intro is known but was never skipped, as when resuming after it. The next episode must start all the same.
+from concurrent.futures import Future
+player.intro, player.next = Future(), Future()
+player.intro.set_result((10, 60))
+player.next.set_result({"provider": "P", "show": SHOW, "video": video, "poster": None, "stream": ("n", True, []), "at": clock[0]})
+player.current = {"url": "u", "provider": "P", "show": SHOW, "video": video, "position": 0, "duration": 1000, "saved": 0}
+player.getTime = lambda: 998
+streams.clear()
+addon.getSettingBool.return_value = True
+player.poll()
+assert streams == ["n"] and not player.intro
+
 print("ok")

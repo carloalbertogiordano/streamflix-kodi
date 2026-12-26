@@ -1,5 +1,5 @@
 diff --git a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
-index 6c5ecd3e..bb8435f0 100644
+index 6c5ecd3e..cb2041ac 100644
 --- a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
 +++ b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
 @@ -12,6 +12,8 @@ import com.streamflixreborn.streamflix.providers.IptvProvider
@@ -20,18 +20,22 @@ index 6c5ecd3e..bb8435f0 100644
      server.executor = Executors.newCachedThreadPool()
  
      server.createContext("/api/providers") { withCors(it) { handleProviders(it) } }
-@@ -50,7 +52,10 @@ fun main() {
+@@ -50,7 +52,14 @@ fun main() {
      server.createContext("/api/search") { withCors(it) { handleSearch(it) } }
      server.createContext("/api/movie") { withCors(it) { handleMovie(it) } }
      server.createContext("/api/tvshow") { withCors(it) { handleTvShow(it) } }
 +    server.createContext("/api/imdb") { withCors(it) { handleImdb(it) } }
 +    server.createContext("/api/buffer") { withCors(it) { handleBuffer(it) } }
++    server.createContext("/api/release") { withCors(it) {
++        releaseStream(queryParams(it)["token"].orEmpty())
++        sendJson(it, 200, "{}")
++    } }
      server.createContext("/api/episodes") { withCors(it) { handleEpisodes(it) } }
 +    server.createContext("/api/people") { withCors(it) { handlePeople(it) } }
      server.createContext("/api/genre") { withCors(it) { handleGenre(it) } }
      server.createContext("/api/movies") { withCors(it) { handleMovies(it) } }
      server.createContext("/api/tvshows") { withCors(it) { handleTvShows(it) } }
-@@ -62,6 +67,7 @@ fun main() {
+@@ -62,6 +71,7 @@ fun main() {
      server.createContext("/api/download/cancel") { withCors(it) { handleDownloadCancel(it) } }
      server.createContext("/api/download/pause") { withCors(it) { handleDownloadPause(it) } }
      server.createContext("/api/settings/tmdb-key") { withCors(it) { handleTmdbKeySettings(it) } }
@@ -39,7 +43,7 @@ index 6c5ecd3e..bb8435f0 100644
      server.createContext("/api/settings/provider-url") { withCors(it) { handleProviderUrl(it) } }
      server.createContext("/api/backup/save") { withCors(it) { handleBackupSave(it) } }
      server.createContext("/api/backup/list") { withCors(it) { handleBackupList(it) } }
-@@ -78,7 +84,7 @@ fun main() {
+@@ -78,7 +88,7 @@ fun main() {
      server.createContext("/assets") { withCors(it) { serveAsset(it) } }
  
      server.start()
@@ -48,7 +52,7 @@ index 6c5ecd3e..bb8435f0 100644
  }
  
  val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-@@ -89,6 +95,17 @@ data class GenreDto(val id: String, val name: String)
+@@ -89,6 +99,17 @@ data class GenreDto(val id: String, val name: String)
  @Serializable
  data class PeopleDto(val id: String, val name: String, val image: String? = null)
  
@@ -66,7 +70,7 @@ index 6c5ecd3e..bb8435f0 100644
  @Serializable
  data class SeasonDto(val id: String, val number: Int, val title: String? = null)
  
-@@ -331,6 +348,39 @@ private fun handleTvShow(exchange: HttpExchange) {
+@@ -331,6 +352,39 @@ private fun handleTvShow(exchange: HttpExchange) {
      sendJson(exchange, 200, json.encodeToString(tvShow.toDto()))
  }
  
@@ -84,11 +88,11 @@ index 6c5ecd3e..bb8435f0 100644
 +}
 +
 +@Serializable
-+data class BufferDto(val waiting: Double, val ahead: Double?, val bandwidth: Long)
++data class BufferDto(val waiting: Double, val ahead: Double?, val arriving: Boolean, val lower: Long?)
 +
 +private fun handleBuffer(exchange: HttpExchange) {
 +    val state = bufferState(queryParams(exchange)["token"].orEmpty()) ?: return sendJson(exchange, 404, """{"error":"not buffered"}""")
-+    sendJson(exchange, 200, json.encodeToString(BufferDto(state.first, state.second, state.third)))
++    sendJson(exchange, 200, json.encodeToString(state))
 +}
 +
 +private fun handlePeople(exchange: HttpExchange) {
@@ -106,7 +110,7 @@ index 6c5ecd3e..bb8435f0 100644
  // season number not the backend's own season id, frontend already has that number handy
  private fun handleEpisodes(exchange: HttpExchange) {
      val params = queryParams(exchange)
-@@ -365,6 +415,21 @@ private fun handleTvShows(exchange: HttpExchange) {
+@@ -365,6 +419,21 @@ private fun handleTvShows(exchange: HttpExchange) {
  @Serializable
  data class TmdbKeySettingsDto(val hasCustomKey: Boolean, val apiKey: String? = null)
  
@@ -128,7 +132,7 @@ index 6c5ecd3e..bb8435f0 100644
  @Serializable
  data class SetTmdbKeyRequest(val apiKey: String? = null)
  
-@@ -579,7 +644,7 @@ private data class CachedImage(val bytes: ByteArray, val contentType: String)
+@@ -579,7 +648,7 @@ private data class CachedImage(val bytes: ByteArray, val contentType: String)
  
  // posters repeat everywhere, keeping them in memory means only the first view pays the round trip
  private val imageCache = object : LinkedHashMap<String, CachedImage>(256, 0.75f, true) {
@@ -137,11 +141,11 @@ index 6c5ecd3e..bb8435f0 100644
  }
  
  // java's HttpClient throws on these instead of ignoring them, extractors set "Connection" etc all the time
-@@ -673,9 +738,11 @@ private fun serveManifest(exchange: HttpExchange) {
+@@ -673,9 +742,11 @@ private fun serveManifest(exchange: HttpExchange) {
  
      val isMaster = text.lineSequence().any { it.startsWith("#EXT-X-STREAM-INF") }
      val attrUriRegex = Regex("URI=\"([^\"]+)\"")
-+    val shown = if (isMaster) keepBestVariant(token, text, ::resolve) else text
++    val shown = if (isMaster) keepOneVariant(token, text, params["max"]?.toLongOrNull()) else text
 +    if (!isMaster) bufferPlaylist(token, targetUrl, text, video.headers, ::resolve)
  
      val rewritten = buildString {
@@ -150,7 +154,7 @@ index 6c5ecd3e..bb8435f0 100644
              val line = rawLine.trimEnd('\r')
              when {
                  line.startsWith("#EXT-X-") && attrUriRegex.containsMatchIn(line) -> {
-@@ -827,6 +894,17 @@ private fun serveAsset(exchange: HttpExchange) {
+@@ -827,6 +898,17 @@ private fun serveAsset(exchange: HttpExchange) {
      exchange.responseBody.use { it.write(bytes) }
  }
  
@@ -168,7 +172,7 @@ index 6c5ecd3e..bb8435f0 100644
  private fun serveSegment(exchange: HttpExchange) {
      val params = queryParams(exchange)
      val token = params["token"]
-@@ -843,7 +921,8 @@ private fun serveSegment(exchange: HttpExchange) {
+@@ -843,7 +925,8 @@ private fun serveSegment(exchange: HttpExchange) {
          return
      }
      runCatching {
@@ -180,10 +184,10 @@ index 6c5ecd3e..bb8435f0 100644
          else response.contentType ?: "application/octet-stream"
 diff --git a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/StreamBuffer.kt b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/StreamBuffer.kt
 new file mode 100644
-index 00000000..6be0cbbe
+index 00000000..4a9f3baa
 --- /dev/null
 +++ b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/StreamBuffer.kt
-@@ -0,0 +1,249 @@
+@@ -0,0 +1,234 @@
 +package com.streamflixreborn.streamflix.desktop
 +
 +import com.streamflixreborn.streamflix.utils.NetworkClient
@@ -195,59 +199,40 @@ index 00000000..6be0cbbe
 +import java.util.concurrent.Executors
 +import java.util.concurrent.TimeUnit
 +
-+// Kodi reads HLS one segment at a time and never changes quality, so every slow answer of the server is a frozen picture.
-+// This keeps the next minute ready, and lowers or raises the quality by looking at how much of it is there.
++// Kodi reads HLS one segment at a time, so every slow answer of the server is a frozen picture. This keeps the next minute ready.
++// The quality is chosen when a video starts and never changes: a new picture size makes Kodi's hardware decoder flash or crash.
 +private const val AHEAD_SECONDS = 60.0
 +private const val AHEAD_BYTES = 40L * 1024 * 1024
 +private const val KEEP_BEHIND = 3
 +private const val PARALLEL = 3
-+private const val LOW_SECONDS = 15.0
-+private const val HIGH_SECONDS = 45.0
++private const val ASK_AGAIN_SECONDS = 5.0
 +private const val SEGMENT_TIMEOUT = 15L
 +private const val GIVE_UP_SECONDS = 60.0
++private const val SILENCE_SECONDS = 3.0
 +
 +private fun seconds() = System.nanoTime() / 1e9
 +
 +private val downloads = Executors.newFixedThreadPool(2 * PARALLEL) { task -> Thread(task).apply { isDaemon = true } }
 +private val retries = Executors.newSingleThreadScheduledExecutor { task -> Thread(task).apply { isDaemon = true } }
 +
-+private class Level(val bandwidth: Long, val segments: List<String>)
-+
-+private class Playlist(text: String, resolve: (String) -> String) {
-+    private val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-+    val segments = lines.filter { !it.startsWith("#") }.map(resolve)
-+    val durations = lines.filter { it.startsWith("#EXTINF:") }.map { it.drop(8).substringBefore(',').toDoubleOrNull() ?: 0.0 }
-+    val keys = lines.filter { it.startsWith("#EXT-X-KEY") }.map { line -> line.replace(URI_ATTRIBUTE) { resolve(it.groupValues[1]) } }
-+    val hasMap = lines.any { it.startsWith("#EXT-X-MAP") }
-+    val usable = "#EXT-X-ENDLIST" in lines && lines.none { it.startsWith("#EXT-X-BYTERANGE") } &&
-+        segments.isNotEmpty() && segments.size == durations.size
-+
-+    // Then a segment of one can take the place of the same segment of the other.
-+    fun matches(other: Playlist) = usable && !hasMap && !other.hasMap && durations == other.durations && keys == other.keys
-+}
-+
-+private val URI_ATTRIBUTE = Regex("URI=\"([^\"]+)\"")
-+
-+private class Track(private val durations: List<Double>, first: Level, private val headers: Map<String, String>?) {
-+    private var levels = listOf(first)  // From the lowest quality.
-+    private var level = 0
-+    private var sinceChange = 0
-+    private var raiseAfter = 10
++private class Track(private val segments: List<String>, private val durations: List<Double>, private val headers: Map<String, String>?) {
 +    private val ready = HashMap<Int, NetworkClient.RawResponse>()
 +    private val loading = HashSet<Int>()
 +    private val waiting = HashMap<Int, Double>()
++
++    @Volatile
 +    private var position = 0
 +    private var lastRequest = 0.0
 +    private var dohOnly = false
 +
-+    @Synchronized
-+    fun addLevels(all: List<Level>, bandwidth: Long?) {
-+        levels = all
-+        level = if (bandwidth == null) all.lastIndex else all.indexOfLast { it.bandwidth <= bandwidth }.coerceAtLeast(0)
-+    }
++    @Volatile
++    private var released = false
 +
-+    @Synchronized
-+    fun bandwidth() = levels[level].bandwidth
++    @Volatile
++    private var lastBytes = 0.0
++
++    // Tells a slow connection, where a lower quality helps, from one that is down.
++    fun arriving() = seconds() - lastBytes < SILENCE_SECONDS
 +
 +    @Synchronized
 +    fun inUse() = seconds() - lastRequest < GIVE_UP_SECONDS + AHEAD_SECONDS
@@ -269,41 +254,43 @@ index 00000000..6be0cbbe
 +        lastRequest = 0.0
 +    }
 +
++    // Kodi cannot close a video while it waits for a segment.
++    @Synchronized
++    fun release() {
++        released = true
++        clear()
++        (this as Object).notifyAll()
++    }
++
 +    @Synchronized
 +    fun get(index: Int): NetworkClient.RawResponse? {
 +        val start = seconds()
-+        var rescued = false
++        var asked = start
 +        position = index
 +        ready.keys.removeIf { it < index - KEEP_BEHIND || it > index + durations.size / 2 + 100 }
 +        waiting[index] = start
 +        try {
-+            while (true) {
++            while (!released) {
 +                lastRequest = seconds()
 +                ready[index]?.let { return it }
 +                if (lastRequest - start > GIVE_UP_SECONDS) return null
-+                if (!rescued && level > 0 && lastRequest - start > 4) {
-+                    rescued = true
-+                    lower(0)
-+                    loading.remove(index)  // Ask again without waiting for the slow one.
++                if (lastRequest - asked > ASK_AGAIN_SECONDS && start == asked && !arriving()) {
++                    asked = lastRequest
++                    loading.remove(index)  // Once more, in case that connection is stuck.
 +                }
 +                fill()
 +                (this as Object).wait(500)
 +            }
++            return null
 +        } finally {
 +            waiting.remove(index)
 +            fill()
 +        }
 +    }
 +
-+    private fun lower(to: Int) {
-+        level = to
-+        sinceChange = 0
-+        raiseAfter = (raiseAfter * 2).coerceAtMost(80)
-+    }
-+
 +    @Synchronized
 +    private fun fill() {
-+        if (seconds() - lastRequest > GIVE_UP_SECONDS) return
++        if (released || seconds() - lastRequest > GIVE_UP_SECONDS) return
 +        var total = 0.0
 +        var bytes = ready.values.sumOf { it.body.size.toLong() }
 +        for (i in (waiting.keys.minOrNull() ?: position).coerceIn(position - KEEP_BEHIND, position).coerceAtLeast(0) until durations.size) {
@@ -311,45 +298,55 @@ index 00000000..6be0cbbe
 +            total += durations[i]
 +            if (i !in ready && loading.add(i)) {
 +                bytes += ready.values.maxOfOrNull { it.body.size.toLong() } ?: 0
-+                val from = level
-+                downloads.execute { load(i, from) }
++                downloads.execute { load(i) }
 +            }
 +        }
 +    }
 +
-+    private fun load(index: Int, from: Int) {
-+        val start = seconds()
-+        val url = synchronized(this) { levels[from.coerceAtMost(levels.lastIndex)].segments[index] }
-+        val response = runCatching { fetch(url) }.getOrNull()?.takeIf { it.status in 200..299 && it.body.isNotEmpty() }
++    private fun load(index: Int) {
++        val response = runCatching { fetch(index) }.getOrNull()?.takeIf { it.status in 200..299 && it.body.isNotEmpty() }
 +        synchronized(this) {
 +            loading.remove(index)
 +            if (response == null) {
-+                if (level > 0) lower(level - 1)
 +                retries.schedule({ fill() }, 1, TimeUnit.SECONDS)
 +                return
 +            }
 +            if (index >= position - KEEP_BEHIND) ready.putIfAbsent(index, response)
-+            sinceChange++
-+            val ahead = ahead() ?: AHEAD_SECONDS
-+            if (ahead < LOW_SECONDS && seconds() - start > durations[index] && level > 0 && sinceChange > 1) lower(level - 1)
-+            else if (ahead >= HIGH_SECONDS && level < levels.lastIndex && sinceChange >= raiseAfter) {
-+                level++
-+                sinceChange = 0
-+            }
 +            fill()
 +            (this as Object).notifyAll()
 +        }
 +    }
 +
-+    // The whole answer has a deadline: a connection that opens and then stays silent would block for ever.
-+    private fun fetch(url: String): NetworkClient.RawResponse {
++    // On a slow connection, what is left over from before a seek would take the place of what the player waits for.
++    private fun wanted(index: Int): Boolean {
++        val from = position
++        return !released && index >= from - KEEP_BEHIND && (index <= from || durations.subList(from, index).sum() <= AHEAD_SECONDS)
++    }
++
++    // Silence has a deadline: a connection that opens and then says nothing would block for ever.
++    private fun fetch(index: Int): NetworkClient.RawResponse {
++        val url = segments[index]
 +        if (!dohOnly) {
 +            val builder = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(SEGMENT_TIMEOUT)).GET()
 +            applyHeaders(builder, headers)
-+            val request = httpClient.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofByteArray())
++            val body = java.io.ByteArrayOutputStream()
++            val heard = java.util.concurrent.atomic.AtomicLong(System.nanoTime())
++            val request = httpClient.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofByteArrayConsumer { part ->
++                part.ifPresent {
++                    body.write(it)
++                    heard.set(System.nanoTime())
++                    lastBytes = seconds()
++                }
++            })
 +            try {
-+                val response = request.get(SEGMENT_TIMEOUT, TimeUnit.SECONDS)
-+                return NetworkClient.RawResponse(response.statusCode(), response.headers().firstValue("content-type").orElse(null), response.body(), url)
++                while (!request.isDone && wanted(index) && System.nanoTime() - heard.get() < SEGMENT_TIMEOUT * 1_000_000_000) {
++                    try {
++                        request.get(1, TimeUnit.SECONDS)
++                    } catch (_: java.util.concurrent.TimeoutException) {
++                    }
++                }
++                val response = request.get(0, TimeUnit.SECONDS)
++                return NetworkClient.RawResponse(response.statusCode(), response.headers().firstValue("content-type").orElse(null), body.toByteArray(), url)
 +            } catch (e: java.util.concurrent.ExecutionException) {
 +                if (e.cause !is java.net.ConnectException) throw e
 +            } finally {
@@ -362,7 +359,8 @@ index 00000000..6be0cbbe
 +}
 +
 +private class Stream {
-+    val variants = ConcurrentHashMap<String, List<Pair<Long, String>>>()  // By the address of the only one Kodi sees.
++    @Volatile
++    var lower: Long? = null  // Bandwidth of the next quality down.
 +    val tracks = ConcurrentHashMap<String, Track>()
 +    val segments = ConcurrentHashMap<String, Pair<Track, Int>>()
 +}
@@ -372,45 +370,37 @@ index 00000000..6be0cbbe
 +@Volatile
 +private var playing = ""
 +
-+@Volatile
-+private var lastQuality: Pair<Double, Long>? = null
-+
-+/** The master playlist with only its best quality. The others are used by [bufferedSegment]. */
-+fun keepBestVariant(token: String, text: String, resolve: (String) -> String): String {
++/** The master playlist with one quality only: the best, or the best within [limit]. */
++fun keepOneVariant(token: String, text: String, limit: Long?): String {
 +    val lines = text.lines()
 +    fun attribute(line: String, name: String) = Regex("[:,]$name=(\"[^\"]*\"|[^,]*)").find(line)?.groupValues?.get(1)?.trim('"')
 +    val variants = lines.indices.filter { lines[it].startsWith("#EXT-X-STREAM-INF") }.mapNotNull { at ->
 +        val uri = (at + 1 until lines.size).firstOrNull { lines[it].isNotBlank() && !lines[it].startsWith("#") } ?: return@mapNotNull null
 +        Triple(at, uri, attribute(lines[at], "BANDWIDTH")?.toLongOrNull() ?: 0)
-+    }
-+    val best = variants.maxByOrNull { it.third } ?: return text
-+    fun kind(at: Int) = listOf(attribute(lines[at], "AUDIO"), attribute(lines[at], "CODECS")?.split(",")?.map { it.trim().substringBefore('.') }?.sorted())
-+    streams.computeIfAbsent(token) { Stream() }.variants[resolve(lines[best.second].trim())] =
-+        variants.filter { kind(it.first) == kind(best.first) }.sortedBy { it.third }.map { it.third to resolve(lines[it.second].trim()) }
-+    val dropped = variants.filter { it != best }.flatMap { listOf(it.first, it.second) }.toSet()
++    }.sortedBy { it.third }
++    if (variants.isEmpty()) return text
++    val kept = variants.lastOrNull { limit == null || it.third <= limit } ?: variants.first()
++    streams.computeIfAbsent(token) { Stream() }.lower = variants.lastOrNull { it.third < kept.third }?.third
++    val dropped = variants.filter { it != kept }.flatMap { listOf(it.first, it.second) }.toSet()
 +    return lines.filterIndexed { i, _ -> i !in dropped }.joinToString("\n")
 +}
 +
 +/** Prepares the segments of a playlist to be served by [bufferedSegment]. Live streams are left alone. */
 +fun bufferPlaylist(token: String, url: String, text: String, headers: Map<String, String>?, resolve: (String) -> String) {
 +    val stream = streams.computeIfAbsent(token) { Stream() }
-+    val playlist = Playlist(text, resolve)
-+    if (!playlist.usable || stream.tracks.containsKey(url)) return
-+    val variants = stream.variants[url].orEmpty()
-+    val track = Track(playlist.durations, Level(variants.lastOrNull()?.first ?: 0, playlist.segments), headers)
++    val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
++    val segments = lines.filter { !it.startsWith("#") }.map(resolve)
++    val durations = lines.filter { it.startsWith("#EXTINF:") }.map { it.drop(8).substringBefore(',').toDoubleOrNull() ?: 0.0 }
++    if ("#EXT-X-ENDLIST" !in lines || lines.any { it.startsWith("#EXT-X-BYTERANGE") } || segments.size != durations.size) return
++    if (stream.tracks.containsKey(url)) return
++    val track = Track(segments, durations, headers)
 +    stream.tracks[url] = track
-+    playlist.segments.forEachIndexed { i, segment -> stream.segments[segment] = track to i }
-+    if (variants.size < 2) return
-+    downloads.execute {
-+        val levels = variants.mapNotNull { (bandwidth, address) ->
-+            if (address == url) return@mapNotNull Level(bandwidth, playlist.segments)
-+            val fetched = manifestTextFor(address, headers) ?: return@mapNotNull null
-+            val other = Playlist(fetched.text) { runCatching { URI.create(fetched.url).resolve(it).toString() }.getOrDefault(it) }
-+            Level(bandwidth, other.segments).takeIf { playlist.matches(other) }
-+        }
-+        // A stream resumed after a break goes on with the quality that worked.
-+        track.addLevels(levels, lastQuality?.takeIf { seconds() - it.first < 300 }?.second)
-+    }
++    segments.forEachIndexed { i, segment -> stream.segments[segment] = track to i }
++}
++
++/** Ends a stream that is about to be replaced. */
++fun releaseStream(token: String) {
++    streams[token]?.tracks?.values?.forEach { it.release() }
 +}
 +
 +/** Whether the segment belongs to a buffered playlist, and the segment, or null if the server never gave it. */
@@ -422,16 +412,15 @@ index 00000000..6be0cbbe
 +        streams.filterKeys { it != token }.values.forEach { old -> old.tracks.values.forEach { it.clear() } }
 +        if (streams.size > 10) streams.keys.filter { it != token }.take(streams.size - 10).forEach { streams.remove(it) }
 +    }
-+    val segment = track.get(index)
-+    if (track.bandwidth() > 0) lastQuality = seconds() to track.bandwidth()
-+    return true to segment
++    return true to track.get(index)
 +}
 +
-+/** (how long the player has been waiting, seconds ready ahead or null if up to the end, current bandwidth) */
-+fun bufferState(token: String): Triple<Double, Double?, Long>? {
++/** How long the player has been waiting, seconds ready ahead or null if up to the end, whether data arrives, bandwidth of the next quality down. */
++fun bufferState(token: String): BufferDto? {
++    val stream = streams[token] ?: return null
 +    // Subtitles and tracks not selected are never asked for.
-+    val tracks = streams[token]?.tracks?.values?.filter { it.inUse() }?.ifEmpty { null } ?: return null
-+    return Triple(tracks.maxOf { it.waited() }, tracks.mapNotNull { it.ahead() }.minOrNull(), tracks.maxOf { it.bandwidth() })
++    val tracks = stream.tracks.values.filter { it.inUse() }.ifEmpty { return null }
++    return BufferDto(tracks.maxOf { it.waited() }, tracks.mapNotNull { it.ahead() }.minOrNull(), tracks.any { it.arriving() }, stream.lower)
 +}
 diff --git a/gradlew b/gradlew
 old mode 100644

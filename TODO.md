@@ -2,14 +2,11 @@
 
 What is planned, in order. Move finished features to the list in the [README](README.md) and delete them here.
 
-## Ready, to be tried in Kodi and released
-
-- [ ] **Slow or broken streams** (0.5.0): a minute of video ready ahead, automatic quality, automatic pause, and resuming for as
-  long as it takes. Tried with a fake server; a whole episode on a bad connection is still to see.
-
 ## Features
 
-- [ ] **Choose the video server** by hand, for when the automatic one works badly.
+- [ ] **Go to the next episode at any time**, and offer it from the start of the credits, without losing a scene after them.
+- [ ] **Look for a title in the other providers** from its options. Most providers have one video server only, so choosing the
+  server by hand would not help.
 - [ ] **Browse by genre.** The backend already supports it.
 - [ ] **More than the first page** of search results and filmographies.
 
@@ -22,7 +19,6 @@ What is planned, in order. Move finished features to the list in the [README](RE
 
 ## To check
 
-- [ ] Automatic next episode with a real series.
 - [ ] Subtitles kept in the next episode. The audio language seems to be.
 - [ ] Providers in other languages, up to playback.
 - [ ] Installing from scratch by following the README.

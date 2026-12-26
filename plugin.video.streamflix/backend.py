@@ -165,13 +165,32 @@ def episodes(provider, show, season):
     return api("episodes", provider=provider, tvId=show["id"], seasonNumber=season)
 
 
+def limited(url, bandwidth):
+    """The same stream in the best quality within `bandwidth`."""
+    return "%s&max=%d" % (url, bandwidth) if bandwidth and url.startswith(BASE + "/manifest.m3u8") else url
+
+
+def limit(url):
+    return int(parse_qs(urlparse(url).query).get("max", [0])[0])
+
+
 def buffered(url):
-    """How long the player has been waiting for this stream, and the seconds ready ahead (None if up to the end)."""
+    """How long the player has been waiting for this stream, the seconds ready ahead (None if up to the end),
+    whether data is arriving and the bandwidth of the next quality down (None if there is none)."""
+    return about("buffer", url)
+
+
+def release(url):
+    """Ends a stream that is about to be replaced: Kodi cannot close it while it waits for data."""
+    about("release", url)
+
+
+def about(name, url):
     token = parse_qs(urlparse(url).query).get("token")
     if not token or not url.startswith(BASE):
         return None
     try:
-        with urllib.request.urlopen("%s/api/buffer?token=%s" % (BASE, token[0]), timeout=2) as response:
+        with urllib.request.urlopen("%s/api/%s?token=%s" % (BASE, name, token[0]), timeout=2) as response:
             return json.load(response)
     except (OSError, ValueError):
         return None

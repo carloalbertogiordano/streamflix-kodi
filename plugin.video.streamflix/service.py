@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 import xbmc
@@ -20,9 +21,12 @@ STREAM_LIFETIME = 600
 PREPARE_NEXT = 60
 OFFER_NEXT = 30
 RETRY_AFTER = 60  # A video that breaks again sooner than this is tried again more and more slowly.
+CLOSING = 5  # Kodi may report the end of a replaced video more than once.
 OPENING = 40  # Time for a video to start before trying again.
 HOLD_AFTER = 3  # Kodi itself holds about 8 seconds of video, so this comes before the picture freezes.
 HOLD_UNTIL = 12
+TOO_SLOW = 8  # Seconds of pause with data arriving that call for a lower quality. Kodi gives up after 20 without a segment.
+SLOW_WITHIN = 300  # Pauses closer than this add up.
 INTRO_BUTTON, INTRO_ALWAYS = 1, 2  # Values of the skip_intro setting. 0 is off.
 
 
@@ -66,6 +70,12 @@ def resolve_again(playing):
         return None
 
 
+def affordable(url):
+    """The bandwidth to try next: one quality down if this stream was arriving too slowly."""
+    state = backend.buffered(url)
+    return state["lower"] if state and state["arriving"] and state["lower"] else backend.limit(url)
+
+
 def find_intro(playing):
     try:
         return backend.intro(playing["provider"], playing["show"], playing["video"])
@@ -93,12 +103,17 @@ class Player(xbmc.Player):
         self.finding = None  # Future of resolve_again().
         self.dialog = None
         self.held = False  # Paused by hold().
+        self.held_at = 0
+        self.slow = 0
+        self.replaced_at = 0  # When start_again() closed the old stream.
+        self.lowering = None  # (bandwidth, Future of resolve_again()).
 
     def onAVStarted(self):
         self.save()
         self.give_up()
-        self.current = None
+        self.current = self.lowering = None
         self.held = False
+        self.slow = 0
         self.end_intro()
         raw = xbmcgui.Window(10000).getProperty(playback.PLAYING)
         playing = json.loads(raw) if raw else None
@@ -115,7 +130,8 @@ class Player(xbmc.Player):
         self.hide_box()
         self.hidden = False
         self.end_intro()
-        self.give_up()
+        if time.time() - self.replaced_at > CLOSING:  # Closing the old stream is not the user stopping.
+            self.give_up()
 
     def onPlayBackError(self):
         lost, finding = self.lost, self.finding
@@ -135,6 +151,7 @@ class Player(xbmc.Player):
         """The stream broke off: recover() gets a new one and goes on from the saved position."""
         self.breaks = self.breaks + 1 if self.broken and now["position"] - self.broken["position"] < RETRY_AFTER else 0
         self.broken = self.lost = now
+        now["max"] = affordable(now["url"])
         self.try_at = time.time() + min(2 ** self.breaks - 1, 30)
         xbmc.log("StreamFlix: the video broke off at %ds" % now["position"], xbmc.LOGWARNING)
 
@@ -154,13 +171,47 @@ class Player(xbmc.Player):
             self.dialog = xbmcgui.DialogProgress()
             self.dialog.create("StreamFlix", tr("Waiting for the video…"))
         if not self.finding:
+            if self.lost.get("opening"):  # The last try has not started yet.
+                state = backend.buffered(self.lost["url"])
+                if state and state["arriving"] and not state["lower"]:
+                    self.try_at = time.time() + 5  # Nothing would be faster.
+                    return
+                self.lost["max"] = affordable(self.lost["url"])
+                self.lost["opening"] = False
             self.finding = self.executor.submit(resolve_again, self.lost)
         elif self.finding.done():
             stream, self.finding = self.finding.result(), None
-            self.try_at = time.time() + (OPENING if stream else 5)
+            self.try_at = time.time() + 5
             if stream:
                 self.close_dialog()
-                playback.start(self.store, self.lost["provider"], self.lost["show"], self.lost["video"], stream)
+                self.start_again(self.lost, stream, self.lost["max"])
+
+    def start_again(self, now, stream, bandwidth):
+        """If it does not start in time, recover() tries again."""
+        url, hls, subtitles = stream
+        url = backend.limited(url, bandwidth)
+        self.lost = dict(now, url=url, max=bandwidth, opening=True)
+        self.try_at = time.time() + OPENING
+        self.replaced_at = time.time() if self.isPlaying() else 0
+        backend.release(now["url"])
+        playback.start(self.store, now["provider"], now["show"], now["video"], (url, hls, subtitles))
+
+    def lower(self, state):
+        """Starts the video again from here in a lower quality, if it arrives but too slowly."""
+        if self.lowering:
+            bandwidth, stream = self.lowering
+            if stream.done():
+                self.lowering = None
+                if stream.result():
+                    now = self.current
+                    self.save()
+                    self.current = None
+                    xbmc.log("StreamFlix: slow connection, going on with at most %d kbps" % (bandwidth // 1000), xbmc.LOGWARNING)
+                    self.start_again(now, stream.result(), bandwidth)
+        elif state["lower"] and state["arriving"]:
+            self.slow += 1
+            if self.slow > TOO_SLOW:
+                self.lowering = state["lower"], self.executor.submit(resolve_again, self.current)
 
     def close_dialog(self):
         if self.dialog:
@@ -182,8 +233,14 @@ class Player(xbmc.Player):
             self.held = False
             if paused:
                 self.pause()  # Also resumes.
-        elif not self.held and not paused and state["waiting"] >= HOLD_AFTER:
+        elif self.held:
+            self.lower(state)
+        elif not paused and state["waiting"] >= HOLD_AFTER:
             self.held = True
+            if time.time() - self.held_at > SLOW_WITHIN:
+                self.slow = 0
+            self.held_at = time.time()
+            self.lowering = None
             self.pause()
             xbmcgui.Dialog().notification("StreamFlix", tr("Waiting for the video…"), sound=False)
 
@@ -197,11 +254,12 @@ class Player(xbmc.Player):
             self.current.update(position=self.getTime(), duration=self.getTotalTime())
             if abs(self.current["position"] - self.current["saved"]) >= SAVE_EVERY:
                 self.save()
-            self.hold()
             if self.current["show"]["type"] == "tv" and self.current["duration"]:
                 self.offer_next(self.current["duration"] - self.current["position"])
             if self.intro and self.intro.done():
                 self.offer_skip(self.intro.result(), self.current["position"])
+            if self.current:  # offer_next() may have moved on.
+                self.hold()  # Last, as it may start the video again.
 
     def offer_skip(self, intro, position):
         if not intro:
@@ -267,6 +325,7 @@ class Player(xbmc.Player):
         self.save()
         self.current = self.next = None
         self.hide_box()
+        self.end_intro()
         if time.time() - following["at"] > STREAM_LIFETIME:  # Paused for long near the end.
             following = find_next(dict(following, next=(following["video"]["season"], dict(
                 following["video"], id=following["video"]["episode_id"], poster=following["poster"]))))
@@ -338,9 +397,12 @@ def main():
     process = start()
     try:
         while not monitor.waitForAbort(1):
-            player.poll()
-            player.recover()
-            player.queue_next()
+            try:
+                player.poll()
+                player.recover()
+                player.queue_next()
+            except Exception:  # Kodi's callbacks can end the video at any point. Leaving would take the backend down too.
+                xbmc.log("StreamFlix: %s" % traceback.format_exc(), xbmc.LOGERROR)
             if process.poll() is not None:
                 xbmc.log("StreamFlix: backend exited with %s, restarting" % process.returncode, xbmc.LOGERROR)
                 process = start()
