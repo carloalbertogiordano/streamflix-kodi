@@ -260,6 +260,8 @@ A push to `main` publishes too, except when only Markdown files change. When you
 To publish from a fork, set Settings > Pages > Source to **GitHub Actions**, and enable the workflow in the Actions tab. The repository
 address is taken from the fork's name. GitHub pauses scheduled runs after 60 days without activity in the repository.
 
+What is planned is in [TODO.md](TODO.md).
+
 ## License
 
 GPL v3, see [LICENSE](LICENSE). StreamFlix and StreamFlix Desktop are under the Apache License 2.0; credits are in
