@@ -290,6 +290,8 @@ class Player(xbmc.Player):
         paused = xbmc.getCondVisibility("Player.Paused")
         if self.held and (ready or not paused):
             self.held = False
+            if self.getTime() > self.current["position"] + 1:
+                self.seekTime(self.current["position"])
             if paused:
                 self.pause()  # Also resumes.
         elif self.held:
@@ -309,9 +311,16 @@ class Player(xbmc.Player):
             xbmc.executebuiltin("PlayerControl(Play)", True)
             self.skip += SKIP if speed > 0 else -SKIP  # Later: going back to normal speed undoes a seek made now.
 
+    def onPlayBackSeek(self, time, offset):
+        now = self.current
+        if now:
+            now["position"] = time / 1000
+
     def poll(self):
         if self.current and self.isPlayingVideo():
-            self.current.update(position=self.getTime(), duration=self.getTotalTime())
+            self.current["duration"] = self.getTotalTime()
+            if not self.held:  # Kodi's clock can go on while it waits, and would leave out what comes late.
+                self.current["position"] = self.getTime()
             if abs(self.current["position"] - self.current["saved"]) >= SAVE_EVERY:
                 self.save()
             now = self.current

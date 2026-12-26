@@ -153,7 +153,8 @@ pauses = []
 paused = [False]
 player.pause = lambda: (pauses.append(1), paused.__setitem__(0, not paused[0]))
 service.xbmc.getCondVisibility.side_effect = lambda condition: paused[0]
-player.current = {"url": "u"}
+player.current = {"url": "u", "position": 283}
+player.getTime = lambda: 283
 states = [(0, 30), (2, 5), (4, 0), (9, 0), (0, 5), (0, 14), (0, 14)]
 seen = []
 for waiting, ahead in states:
@@ -161,6 +162,24 @@ for waiting, ahead in states:
     player.hold()
     seen.append(paused[0])
 assert seen == [False, False, True, True, True, False, False], "pauses until enough video is ready"
+
+moves = []
+player.seekTime = moves.append
+player.isPlayingVideo = lambda: True
+player.getTotalTime = lambda: 1000
+for user, back in ((None, 283), (400, 400)):
+    player.current = {"url": "u", "position": 283, "saved": 283, "duration": 1000, "provider": "P", "show": SHOW,
+                      "video": {"season": 1, "number": 1, "episode_id": "e11", "title": "T"}}
+    player.held = paused[0] = True
+    player.getTime = lambda: 420  # Kodi's clock went on during the wait.
+    backend.buffered = lambda url: {"waiting": 9, "ahead": 0, "arriving": False, "lower": None}
+    player.poll()
+    if user:
+        player.onPlayBackSeek(user * 1000, 0)
+    backend.buffered = lambda url: {"waiting": 0, "ahead": 14, "arriving": True, "lower": None}
+    player.poll()
+    assert moves.pop() == back and not player.held and not paused[0], "nothing is left out after a wait"
+player.getTime = lambda: 500
 paused[0] = True
 player.hold()
 assert paused[0], "the user's own pause is respected"
