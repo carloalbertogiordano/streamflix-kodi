@@ -30,6 +30,20 @@ backend.show_details = lambda provider, show: {"seasons": [{"number": 1}, {"numb
 backend.episodes = lambda provider, show, season: [{"id": "e%d%d" % (season, n), "number": n, "title": "T"} for n in (1, 2)]
 
 player = service.Player()
+ITA, ENG, SUB = ["ita", "Italian"], ["eng", "English"], ["ita", "Full"]
+state = {"audio": ITA, "sub": None}
+
+
+def track(name):
+    return name and {"language": name[0], "name": name[1]}
+
+
+service.xbmc.executeJSONRPC.side_effect = lambda request: json.dumps({"result": {
+    "audiostreams": [track(ITA), track(ENG)], "subtitles": [track(["eng", "Full"]), track(SUB)],
+    "currentaudiostream": track(state["audio"]), "currentsubtitle": track(state["sub"] or SUB), "subtitleenabled": bool(state["sub"])}})
+player.setAudioStream = lambda i: state.update(audio=(ITA, ENG)[i])
+player.setSubtitleStream = lambda i: state.update(sub=(["eng", "Full"], SUB)[i])
+player.showSubtitles = lambda on: state.update(sub=state["sub"] if on else None)
 service.xbmc.getCondVisibility.return_value = False
 backend.marks = lambda provider, show, video: (None, None)
 player.isPlayingVideo = lambda: True
@@ -280,4 +294,28 @@ player.box.choice = "play"
 player.poll()
 assert streams == ["n"]
 
+
+def watch(number, change=None):
+    """Plays an episode where Kodi starts in Italian without subtitles, and returns what was on."""
+    state.update(audio=ITA, sub=None)
+    service.xbmcgui.Window.return_value.getProperty.return_value = json.dumps(
+        {"url": "url", "provider": "P", "database": player.store.path, "show": dict(SHOW, id="tracks"),
+         "video": {"season": 1, "number": number, "episode_id": "e", "title": "T"}})
+    player.getTime = lambda: 100
+    player.onAVStarted()
+    player.poll()
+    seen = state["audio"], state["sub"]
+    state.update(change or {})
+    player.poll()
+    player.onPlayBackStopped()
+    return seen
+
+
+paused[0] = False
+assert watch(1) == (ITA, None) and not player.store.pref("tracks P tv tracks"), "Kodi's own choice is not saved"
+watch(1, {"audio": ENG, "sub": SUB})
+assert watch(2) == (ENG, SUB), "the next episode keeps audio and subtitles"
+watch(2, {"sub": None})
+assert watch(3) == (ENG, None), "also when they are turned off"
+assert service.same_track(["ita", "Forced"], [["eng", "A"], ["ita", "B"]]) == 1 and service.same_track(["fra", ""], [ITA]) is None
 print("ok")

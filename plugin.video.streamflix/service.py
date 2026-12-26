@@ -78,6 +78,25 @@ def affordable(url):
     return state["lower"] if state and state["arriving"] and state["lower"] else backend.limit(url)
 
 
+def tracks():
+    """The languages of the playing video, and which ones are on: {"audio": [...], "subtitles": [...], "chosen": [audio, subtitle or None]}."""
+    answer = json.loads(xbmc.executeJSONRPC(json.dumps({
+        "jsonrpc": "2.0", "id": 1, "method": "Player.GetProperties", "params": {"playerid": 1, "properties": [
+            "audiostreams", "subtitles", "currentaudiostream", "currentsubtitle", "subtitleenabled"]}}))).get("result") or {}
+    name = lambda track: [track.get("language") or "", track.get("name") or ""]
+    audio, subtitle = answer.get("currentaudiostream"), answer.get("currentsubtitle")
+    return {
+        "audio": [name(t) for t in answer.get("audiostreams") or []], "subtitles": [name(t) for t in answer.get("subtitles") or []],
+        "chosen": [name(audio) if audio else None, name(subtitle) if subtitle and answer.get("subtitleenabled") else None]}
+
+
+def same_track(wanted, names):
+    """The position of a track, by language and name, or by language alone. None if it is not there."""
+    if wanted in names:
+        return names.index(wanted)
+    return next((i for i, (language, _) in enumerate(names) if language and language == wanted[0]), None)
+
+
 def find_marks(playing):
     try:
         return backend.marks(playing["provider"], playing["show"], playing["video"])
@@ -125,8 +144,34 @@ class Player(xbmc.Player):
             self.current = dict(playing, position=0, duration=0, saved=0)
             self.store = Store(playing["database"])
             self.store.played(playing["provider"], playing["show"], playing["video"])
+            self.choose_tracks()
             if playing["show"]["type"] == "tv":
                 self.marks = self.executor.submit(find_marks, playing)
+
+    def choose_tracks(self):
+        """Audio and subtitles as the user left them in this show."""
+        now = self.current
+        found = tracks()
+        saved = self.store.pref(tracks_pref(now))
+        if saved:
+            audio, subtitle = json.loads(saved)
+            playing_audio, playing_subtitle = found["chosen"]
+            index = audio and same_track(audio, found["audio"])
+            if index is not None and playing_audio in found["audio"] and index != found["audio"].index(playing_audio):
+                self.setAudioStream(index)
+            index = subtitle and same_track(subtitle, found["subtitles"])
+            if index is not None:
+                self.setSubtitleStream(index)
+            if bool(playing_subtitle) != (index is not None):
+                self.showSubtitles(index is not None)
+        now["tracks"] = None
+
+    def remember_tracks(self):
+        """Only what the user changes: Kodi's own choice stays Kodi's."""
+        now, chosen = self.current, tracks()["chosen"]
+        if now.get("tracks") and chosen != now["tracks"] and chosen[0]:
+            self.store.set_pref(tracks_pref(now), json.dumps(chosen))
+        now["tracks"] = chosen
 
     def onPlayBackStopped(self):
         self.save()
@@ -260,6 +305,7 @@ class Player(xbmc.Player):
             if abs(self.current["position"] - self.current["saved"]) >= SAVE_EVERY:
                 self.save()
             now = self.current
+            self.remember_tracks()
             if self.skip:
                 self.seekTime(max(0, now["position"] + self.skip))
                 self.skip = 0
@@ -382,6 +428,10 @@ class Player(xbmc.Player):
             if found:
                 done["next"] = found
                 self.store.queue(done["provider"], show, episode(*found))
+
+
+def tracks_pref(playing):
+    return "tracks %s %s %s" % (playing["provider"], playing["show"]["type"], playing["show"]["id"])
 
 
 def skip_intro():

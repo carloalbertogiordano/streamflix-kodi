@@ -1,5 +1,6 @@
 """Run: python3 tests/test_backend.py"""
 import io
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -53,6 +54,11 @@ assert calls[-1][1] == {"provider": "P", "itemId": "s", "type": "tv", "seasonNum
 assert url == backend.BASE + "/manifest.m3u8?token=x" and hls
 assert [Path(s).name for s in subtitles] == ["segment?a", "01 Italian  CC.forced.ita.vtt"], subtitles
 assert "Ciao" in Path(subtitles[1]).read_text()
+again = backend.resolve("P", SHOW, {"season": 1, "number": 2, "episode_id": "e2"})[2]
+assert Path(subtitles[1]).exists() and again[1] != subtitles[1], "preparing the next episode keeps the subtitles of this one"
+os.utime(Path(subtitles[1]).parent, (0, 0))
+backend.resolve("P", SHOW, {"season": 1, "number": 2, "episode_id": "e2"})
+assert not Path(subtitles[1]).exists() and Path(again[1]).exists(), "old ones go away"
 
 for link in ("https://www.youtube.com/watch?v=FC6jFoYm3xs", "https://youtu.be/FC6jFoYm3xs?t=1", "https://www.youtube.com/embed/FC6jFoYm3xs"):
     assert backend.youtube_id(link) == "FC6jFoYm3xs"

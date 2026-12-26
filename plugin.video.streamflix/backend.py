@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -22,6 +23,7 @@ os.makedirs(PROFILE, exist_ok=True)
 PORT = 38917
 BASE = "http://127.0.0.1:%d" % PORT
 HOME_CACHE_SECONDS = 1800
+SUBTITLES_KEPT = 12 * 3600
 
 
 def text_ids():
@@ -90,9 +92,12 @@ def home(provider):
 def playlist_subtitles(master):
     """Saves the subtitle tracks of an HLS playlist as files: Kodi's HLS player ignores them.
     inputstream.adaptive lists them, but did not draw them and once went silent after a language switch."""
-    folder = os.path.join(PROFILE, "subtitles")
-    shutil.rmtree(folder, ignore_errors=True)
-    os.makedirs(folder)
+    parent = os.path.join(PROFILE, "subtitles")
+    os.makedirs(parent, exist_ok=True)
+    for old in os.scandir(parent):  # Not the recent ones: the next episode is prepared while this one plays.
+        if old.stat().st_mtime < time.time() - SUBTITLES_KEPT:
+            shutil.rmtree(old.path) if old.is_dir() else os.remove(old.path)
+    folder = tempfile.mkdtemp(dir=parent)
 
     def fetch(url):
         with urllib.request.urlopen(urljoin(master, url), timeout=10) as response:
