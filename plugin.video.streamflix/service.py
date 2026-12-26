@@ -148,7 +148,7 @@ class Player(xbmc.Player):
             self.store = Store(playing["database"])
             self.store.played(playing["provider"], playing["show"], playing["video"])
             self.choose_tracks()
-            if playing["show"]["type"] == "tv":
+            if playing["show"]["type"] == "tv" and skip_intro():  # "Never" also means not asking TheIntroDB.
                 self.marks = self.executor.submit(find_marks, playing)
 
     def choose_tracks(self):
@@ -470,7 +470,8 @@ def start():
     # shortcut: needs util-linux, find another way if this must run on LibreELEC.
     return subprocess.Popen(
         ["setpriv", "--pdeathsig", "TERM", os.path.join(backend.PATH, "backend", "bin", "streamflix-backend")],
-        env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        # Some providers write a cache folder wherever the backend is started from.
+        env=env, cwd=backend.PROFILE, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
 
 

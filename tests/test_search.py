@@ -58,6 +58,10 @@ select = app.xbmcgui.Dialog.return_value.select
 
 select.return_value = 1
 assert window.search_everywhere() == ["A", "B", "C", "D"], "same language, and no live TV"
+listed, window.providers = window.providers, []
+assert window.search_everywhere() == [], "the list of providers may not have loaded"
+window.providers = listed
+assert [app.year({"released": r}) for r in ("1922-03-04", "9", None)] == ["1922", "", ""]
 select.return_value = 0
 assert window.search_everywhere() == []
 select.return_value = -1

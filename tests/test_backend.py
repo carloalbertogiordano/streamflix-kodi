@@ -1,4 +1,5 @@
 """Run: python3 tests/test_backend.py"""
+import http.client
 import io
 import os
 import sys
@@ -15,6 +16,15 @@ sys.modules["xbmcvfs"].translatePath.side_effect = lambda name: profile if name 
     Path(__file__).parent.parent / "plugin.video.streamflix")
 sys.path.insert(0, str(Path(__file__).parent.parent / "plugin.video.streamflix"))
 import backend
+
+real = backend.urllib.request.urlopen
+backend.urllib.request.urlopen = MagicMock(side_effect=http.client.IncompleteRead(b""))
+try:
+    backend.api("search")
+    raise AssertionError("must fail")
+except backend.BackendError:  # Whoever is waiting for the answer handles this one only.
+    pass
+backend.urllib.request.urlopen = real
 
 PLAYLISTS = {
     "/manifest.m3u8?token=x": '#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,NAME="Italian, CC",FORCED=YES,LANGUAGE="ita",URI="/sub?a=1,2"\n'

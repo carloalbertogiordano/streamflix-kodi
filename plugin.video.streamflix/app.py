@@ -46,8 +46,14 @@ SECTIONS = [
 ]
 
 
+def year(show):
+    """Some providers put other numbers there."""
+    found = re.match(r"\d{4}", show.get("released") or "")
+    return found[0] if found else ""
+
+
 def meta(show):
-    parts = [tr("Movie") if show["type"] == "movie" else tr("TV series"), (show.get("released") or "")[:4]]
+    parts = [tr("Movie") if show["type"] == "movie" else tr("TV series"), year(show)]
     if show.get("runtime"):
         parts.append("%d min" % show["runtime"])
     if show.get("rating"):
@@ -79,7 +85,7 @@ class Card:
     @classmethod
     def of(cls, show, provider=None):
         """Also takes a person, as made by person_card()."""
-        return cls(show, show["title"], (show.get("released") or "")[:4], provider=provider)
+        return cls(show, show["title"], year(show), provider=provider)
 
 
 def person_card(person):
@@ -221,7 +227,9 @@ class App(xbmcgui.WindowXML):
             self.close()
 
     def open_section(self, section):
-        if section == "provider":
+        if section == "provider" and not self.providers:  # It did not load at the start.
+            self.load(lambda: backend.api("providers"), self.on_providers)
+        elif section == "provider":
             self.push({"view": "providers", "section": section})
         elif section == "profile":
             self.push({"view": "profiles", "section": section})
@@ -276,9 +284,9 @@ class App(xbmcgui.WindowXML):
         return similar if picked else []
 
     def similar(self, provider):
-        """The providers of the same kind and language, this one included. None if the list did not load."""
+        """The providers of the same kind and language, this one included. Empty if the list did not load."""
         current = next((p for p in self.providers if p["name"] == provider), None)
-        return [p["name"] for p in self.providers if p["language"] == current["language"] and p["iptv"] == current["iptv"]]
+        return [p["name"] for p in self.providers if current and p["language"] == current["language"] and p["iptv"] == current["iptv"]]
 
     def search_all(self, query, providers):
         """One row per provider, added below the others as soon as it answers, so nothing moves under the cursor."""

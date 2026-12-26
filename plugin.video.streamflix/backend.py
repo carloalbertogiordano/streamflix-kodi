@@ -1,4 +1,5 @@
 """Talks to the local StreamFlix backend."""
+import http.client
 import json
 import os
 import re
@@ -65,7 +66,7 @@ def api(path, body=None, **params):
             refused = isinstance(e.reason, ConnectionRefusedError)
             if not refused or time.time() > deadline or monitor.waitForAbort(0.5):
                 raise BackendError(tr("Backend not reachable: %s") % e.reason)
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, http.client.HTTPException) as e:
             raise BackendError(str(e))
 
 
