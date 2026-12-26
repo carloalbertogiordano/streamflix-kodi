@@ -410,3 +410,7 @@ msgstr "Ricerca in corso…"
 msgctxt "#32102"
 msgid "No answer from: %s"
 msgstr "Nessuna risposta da: %s"
+
+msgctxt "#32103"
+msgid "Waiting for the video…"
+msgstr "In attesa del video…"

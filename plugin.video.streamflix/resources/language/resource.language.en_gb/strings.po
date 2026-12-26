@@ -410,3 +410,7 @@ msgstr ""
 msgctxt "#32102"
 msgid "No answer from: %s"
 msgstr ""
+
+msgctxt "#32103"
+msgid "Waiting for the video…"
+msgstr ""

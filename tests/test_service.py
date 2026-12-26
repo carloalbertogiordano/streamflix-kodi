@@ -2,6 +2,7 @@
 import json
 import sys
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -88,18 +89,66 @@ addon.getSettingBool.return_value = False
 play(1, 998, ended=True)
 assert len(started) == 3, "not after a dropped connection, nor when switched off"
 
+
+
+def recover(seconds):
+    """Runs the service's loop for a while, with a clock that needs no waiting."""
+    for _ in range(seconds):
+        clock[0] += 1
+        player.recover()
+        if player.finding:
+            player.finding.result()
+
+
+clock = [time.time()]
+service.time = MagicMock(time=lambda: clock[0])
+service.xbmcgui.DialogProgress.return_value.iscanceled.return_value = False
 started.clear()
 play(1, 400, ended=True)
+recover(4)
 assert started == [(1, 1)], "a stream that breaks off is resumed"
-play(1, 420, ended=True)
-assert len(started) == 1, "but not over and over at the same point"
+recover(30)
+assert len(started) == 1, "time to open"
+recover(20)
+assert len(started) == 2, "it did not start: again"
+play(1, 420)
+recover(100)
+assert len(started) == 2, "not when the user stops it"
+working, backend.resolve = backend.resolve, MagicMock(side_effect=backend.BackendError("down"))
 play(1, 600, ended=True)
-assert len(started) == 2
-play(2, 600)
-assert len(started) == 2, "nor when the user stops it"
-player.isPlaying = lambda: True
+recover(60)
+assert len(started) == 2 and backend.resolve.call_count > 5, "keeps trying while the server is down"
+backend.resolve = working
+recover(10)
+assert len(started) == 3
 play(2, 300, ended=True)
-assert len(started) == 2, "nor over another video"
+player.isPlaying = lambda: True
+recover(100)
+assert len(started) == 3, "not over another video"
+player.isPlaying = lambda: False
+player.give_up()
+play(2, 500, ended=True)
+service.xbmcgui.DialogProgress.return_value.iscanceled.return_value = True
+recover(100)
+assert not player.lost and len(started) == 3, "until the user cancels"
+
+pauses = []
+paused = [False]
+player.pause = lambda: (pauses.append(1), paused.__setitem__(0, not paused[0]))
+service.xbmc.getCondVisibility.side_effect = lambda condition: paused[0]
+player.current = {"url": "u"}
+states = [(0, 30), (2, 5), (4, 0), (9, 0), (0, 5), (0, 14), (0, 14)]
+seen = []
+for waiting, ahead in states:
+    backend.buffered = lambda url: {"waiting": waiting, "ahead": ahead}
+    player.hold()
+    seen.append(paused[0])
+assert seen == [False, False, True, True, True, False, False], "pauses until enough video is ready"
+paused[0] = True
+player.hold()
+assert paused[0], "the user's own pause is respected"
+player.current = None
+backend.buffered = lambda url: None
 
 seeks = []
 player.seekTime = seeks.append

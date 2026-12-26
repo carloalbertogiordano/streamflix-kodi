@@ -7,7 +7,7 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import quote, urlencode, urljoin
+from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse
 
 import xbmc
 import xbmcaddon
@@ -35,7 +35,7 @@ TEXTS = text_ids()
 
 def tr(text):
     """An English text from strings.po in Kodi's language, or as it is if nobody translated it yet."""
-    return ADDON.getLocalizedString(TEXTS[text])
+    return ADDON.getLocalizedString(TEXTS[text]) or text
 
 
 class BackendError(Exception):
@@ -163,6 +163,18 @@ def show_details(provider, show):
 
 def episodes(provider, show, season):
     return api("episodes", provider=provider, tvId=show["id"], seasonNumber=season)
+
+
+def buffered(url):
+    """How long the player has been waiting for this stream, and the seconds ready ahead (None if up to the end)."""
+    token = parse_qs(urlparse(url).query).get("token")
+    if not token or not url.startswith(BASE):
+        return None
+    try:
+        with urllib.request.urlopen("%s/api/buffer?token=%s" % (BASE, token[0]), timeout=2) as response:
+            return json.load(response)
+    except (OSError, ValueError):
+        return None
 
 
 def intro(provider, show, video):
