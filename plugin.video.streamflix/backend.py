@@ -196,24 +196,25 @@ def about(name, url):
         return None
 
 
-def intro(provider, show, video):
-    """(start, end) of the intro in seconds, or None if nobody reported it to TheIntroDB."""
+def marks(provider, show, video):
+    """((start, end) of the intro, start of the credits) in seconds, as reported to TheIntroDB. Either may be None."""
     imdb = api("imdb", provider=provider, id=show["id"])["imdbId"]
     if not imdb:
-        return None
+        return None, None
     url = "https://api.theintrodb.org/v3/media?" + urlencode(
         {"imdb_id": imdb, "season": video["season"], "episode": video["number"]})
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Kodi"}), timeout=15) as response:
-            found = json.load(response).get("intro") or []
+            found = json.load(response)
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            return None
+            return None, None
         raise BackendError(str(e))
     except (OSError, ValueError) as e:
         raise BackendError(str(e))
     # No start means the very beginning. Without an end there is nowhere to go.
-    return next((((i["start_ms"] or 0) / 1000, i["end_ms"] / 1000) for i in found if i["end_ms"]), None)
+    intro = next((((i["start_ms"] or 0) / 1000, i["end_ms"] / 1000) for i in found.get("intro") or [] if i["end_ms"]), None)
+    return intro, next((c["start_ms"] / 1000 for c in found.get("credits") or [] if c["start_ms"]), None)
 
 
 def next_episode(provider, show, seasons, season, number):

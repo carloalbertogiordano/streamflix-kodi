@@ -4,7 +4,6 @@ What is planned, in order. Move finished features to the list in the [README](RE
 
 ## Features
 
-- [ ] **Go to the next episode at any time**, and offer it from the start of the credits, without losing a scene after them.
 - [ ] **Look for a title in the other providers** from its options. Most providers have one video server only, so choosing the
   server by hand would not help.
 - [ ] **Browse by genre.** The backend already supports it.

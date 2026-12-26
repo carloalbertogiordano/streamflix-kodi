@@ -30,6 +30,8 @@ backend.show_details = lambda provider, show: {"seasons": [{"number": 1}, {"numb
 backend.episodes = lambda provider, show, season: [{"id": "e%d%d" % (season, n), "number": n, "title": "T"} for n in (1, 2)]
 
 player = service.Player()
+service.xbmc.getCondVisibility.return_value = False
+backend.marks = lambda provider, show, video: (None, None)
 player.isPlayingVideo = lambda: True
 player.getPlayingFile = lambda: "url"
 player.getTotalTime = lambda: 1000
@@ -198,7 +200,7 @@ backend.buffered = lambda url: None
 
 seeks = []
 player.seekTime = seeks.append
-backend.intro = lambda provider, show, video: (60, 90)
+backend.marks = lambda provider, show, video: ((60, 90), None)
 
 
 def intro(setting, *positions, choice=None):
@@ -207,15 +209,15 @@ def intro(setting, *positions, choice=None):
     seeks.clear()
 
     def action():
-        if player.intro:
-            player.intro.result()
+        if player.marks:
+            player.marks.result()
             player.poll()
         shown.append(bool(player.intro_box))
         if player.intro_box and choice:
             player.intro_box.choice = choice
             player.poll()
     play(1, *positions, action=action)
-    assert not player.intro_box and not player.intro
+    assert not player.intro_box and not player.intro and not player.marks
     return shown, list(seeks)
 
 
@@ -224,12 +226,11 @@ assert intro(1, 50, 70, 89) == ([False, True, False], []), "the button is there 
 assert intro(1, 70, 75, choice="play") == ([True, False], [90])
 assert intro(1, 70, 75, choice="hide") == ([True, False], [])
 assert intro(2, 50, 70, 65) == ([False, False, False], [90]), "once: rewinding shows the intro"
-backend.intro = lambda provider, show, video: None
+backend.marks = lambda provider, show, video: (None, None)
 assert intro(2, 70) == ([False], [])
 # The intro is known but was never skipped, as when resuming after it. The next episode must start all the same.
 from concurrent.futures import Future
-player.intro, player.next = Future(), Future()
-player.intro.set_result((10, 60))
+player.intro, player.next = (10, 60), Future()
 player.next.set_result({"provider": "P", "show": SHOW, "video": video, "poster": None, "stream": ("n", True, []), "at": clock[0]})
 player.current = {"url": "u", "provider": "P", "show": SHOW, "video": video, "position": 0, "duration": 1000, "saved": 0}
 player.getTime = lambda: 998
@@ -237,5 +238,46 @@ streams.clear()
 addon.getSettingBool.return_value = True
 player.poll()
 assert streams == ["n"] and not player.intro
+
+
+def near(position, credits=None, pause=False):
+    """What the "up next" box offers at this point: None, or the label of its second button."""
+    paused[0] = pause
+    player.current.update(credits=credits, position=position)
+    player.getTime = lambda: position
+    player.poll()
+    player.next and player.next.result()
+    player.poll()
+    return player.box and ("resume" if player.box.paused else "hide")
+
+
+player.onPlayBackStopped()
+backend.resolve = lambda provider, show, video: ("n", True, [])
+player.current = {"url": "u", "provider": "P", "show": SHOW, "video": video, "position": 0, "duration": 1000, "saved": 0}
+streams.clear()
+assert near(300) is None and near(850) is None
+assert near(300, pause=True) == "resume", "a pause offers the next episode at any time"
+player.box.choice = "hide"
+player.poll()
+assert not paused[0] and not player.box and near(301) is None, "resuming closes the box"
+assert near(850, credits=840) == "hide", "the credits bring it earlier"
+assert not streams, "but a scene after them is not lost"
+assert near(300, credits=100) is None, "credits in the first half are a mistake"
+assert near(850, credits=840, pause=True) == "resume" and near(851, credits=840) == "hide"
+player.box.choice = "hide"
+player.poll()
+assert near(860, credits=840) is None and near(990, credits=840) is None, "hidden means hidden"
+seeks = []
+player.seekTime = seeks.append
+for speed in (2, 1, 2, 1):
+    player.onPlayBackSpeedChanged(speed)
+near(500)
+player.onPlayBackSpeedChanged(-2)
+near(5)
+assert seeks == [520, 0], "fast forward and rewind jump, once per press"
+near(400, pause=True)
+player.box.choice = "play"
+player.poll()
+assert streams == ["n"]
 
 print("ok")

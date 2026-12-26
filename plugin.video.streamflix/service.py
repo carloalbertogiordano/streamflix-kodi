@@ -20,6 +20,7 @@ SAVE_EVERY = 10  # Seconds, like everything below. The last two are StreamFlix's
 STREAM_LIFETIME = 600
 PREPARE_NEXT = 60
 OFFER_NEXT = 30
+SKIP = 10  # Seconds.
 RETRY_AFTER = 60  # A video that breaks again sooner than this is tried again more and more slowly.
 CLOSING = 5  # Kodi may report the end of a replaced video more than once.
 OPENING = 40  # Time for a video to start before trying again.
@@ -34,9 +35,10 @@ class Box(xbmcgui.WindowXMLDialog):
     """Buttons shown over the video: "up next" and "skip intro"."""
 
     choice = None
+    focus = 10
 
     def onInit(self):
-        self.setFocusId(10)
+        self.setFocusId(self.focus)
 
     def onClick(self, id):
         self.choice = "play" if id == 10 else "hide"
@@ -76,12 +78,12 @@ def affordable(url):
     return state["lower"] if state and state["arriving"] and state["lower"] else backend.limit(url)
 
 
-def find_intro(playing):
+def find_marks(playing):
     try:
-        return backend.intro(playing["provider"], playing["show"], playing["video"])
+        return backend.marks(playing["provider"], playing["show"], playing["video"])
     except backend.BackendError as e:
-        xbmc.log("StreamFlix: intro not found: %s" % e, xbmc.LOGWARNING)
-        return None
+        xbmc.log("StreamFlix: intro and credits not found: %s" % e, xbmc.LOGWARNING)
+        return None, None
 
 
 class Player(xbmc.Player):
@@ -94,7 +96,8 @@ class Player(xbmc.Player):
         self.next = None  # Future of find_next().
         self.box = None
         self.hidden = False
-        self.intro = None  # Future of find_intro(), None once skipped or refused.
+        self.marks = None  # Future of find_marks().
+        self.intro = None  # (start, end), None once skipped or refused.
         self.intro_box = None
         self.broken = None  # What was playing the last time a video broke off.
         self.breaks = 0
@@ -103,6 +106,7 @@ class Player(xbmc.Player):
         self.finding = None  # Future of resolve_again().
         self.dialog = None
         self.held = False  # Paused by hold().
+        self.skip = 0  # Seconds to jump, from the fast forward and rewind buttons.
         self.held_at = 0
         self.slow = 0
         self.replaced_at = 0  # When start_again() closed the old stream.
@@ -113,7 +117,7 @@ class Player(xbmc.Player):
         self.give_up()
         self.current = self.lowering = None
         self.held = False
-        self.slow = 0
+        self.slow = self.skip = 0
         self.end_intro()
         raw = xbmcgui.Window(10000).getProperty(playback.PLAYING)
         playing = json.loads(raw) if raw else None
@@ -121,8 +125,8 @@ class Player(xbmc.Player):
             self.current = dict(playing, position=0, duration=0, saved=0)
             self.store = Store(playing["database"])
             self.store.played(playing["provider"], playing["show"], playing["video"])
-            if playing["show"]["type"] == "tv" and skip_intro():
-                self.intro = self.executor.submit(find_intro, playing)
+            if playing["show"]["type"] == "tv":
+                self.marks = self.executor.submit(find_marks, playing)
 
     def onPlayBackStopped(self):
         self.save()
@@ -245,26 +249,32 @@ class Player(xbmc.Player):
             xbmcgui.Dialog().notification("StreamFlix", tr("Waiting for the video…"), sound=False)
 
     def onPlayBackSpeedChanged(self, speed):
-        # Rewinding freezes these streams, and remotes such as Kore always show the button.
-        if speed < 0 and self.current:
-            xbmc.executebuiltin("PlayerControl(Play)")
+        # Rewinding freezes these streams, and fast forward outruns them. Remotes such as Kore always show the buttons.
+        if self.current and (speed < 0 or speed > 1):
+            xbmc.executebuiltin("PlayerControl(Play)", True)
+            self.skip += SKIP if speed > 0 else -SKIP  # Later: going back to normal speed undoes a seek made now.
 
     def poll(self):
         if self.current and self.isPlayingVideo():
             self.current.update(position=self.getTime(), duration=self.getTotalTime())
             if abs(self.current["position"] - self.current["saved"]) >= SAVE_EVERY:
                 self.save()
-            if self.current["show"]["type"] == "tv" and self.current["duration"]:
-                self.offer_next(self.current["duration"] - self.current["position"])
-            if self.intro and self.intro.done():
-                self.offer_skip(self.intro.result(), self.current["position"])
+            now = self.current
+            if self.skip:
+                self.seekTime(max(0, now["position"] + self.skip))
+                self.skip = 0
+            if self.marks and self.marks.done():
+                self.intro, now["credits"] = self.marks.result()
+                self.marks = None
+            if self.intro and skip_intro():
+                self.offer_skip(now["position"])
+            if now["show"]["type"] == "tv" and now["duration"]:
+                self.offer_next(now)
             if self.current:  # offer_next() may have moved on.
                 self.hold()  # Last, as it may start the video again.
 
-    def offer_skip(self, intro, position):
-        if not intro:
-            return self.end_intro()
-        start, end = intro
+    def offer_skip(self, position):
+        start, end = self.intro
         inside = start <= position < end - 2
         choice = self.intro_box and self.intro_box.choice
         if inside and (choice == "play" or skip_intro() == INTRO_ALWAYS):
@@ -284,11 +294,21 @@ class Player(xbmc.Player):
             self.intro_box = None
 
     def end_intro(self):
-        self.intro = None
+        self.intro = self.marks = None
         self.hide_intro_box()
 
-    def offer_next(self, remaining):
-        if remaining > PREPARE_NEXT:
+    def offer_next(self, now):
+        """The next episode starts by itself at the end. Its button is there from the credits on, and whenever the video is paused."""
+        remaining = now["duration"] - now["position"]
+        paused = not self.held and xbmc.getCondVisibility("Player.Paused")
+        credits = now.get("credits") or now["duration"]
+        if credits < now["duration"] / 2:  # Reported for something else.
+            credits = now["duration"]
+        if self.box and self.box.paused != paused:
+            self.hide_box()
+        if not paused and min(remaining, credits - now["position"]) > PREPARE_NEXT:
+            if self.next and self.next.done() and not self.next.result():
+                self.next = None  # It may be there next time.
             return self.hide_box()
         if not self.next:
             self.next = self.executor.submit(find_next, dict(self.current))
@@ -299,20 +319,26 @@ class Player(xbmc.Player):
         if choice == "play" or (autoplay() and remaining <= autoplay_buffer()):
             self.play_next(following)
         elif choice == "hide":
-            self.hidden = True
             self.hide_box()
-        elif remaining > max(OFFER_NEXT, autoplay_buffer()) or self.hidden:
+            if paused:
+                self.pause()  # Resumes.
+            else:
+                self.hidden = True
+        elif not paused and (self.hidden or remaining > max(OFFER_NEXT, autoplay_buffer()) and now["position"] < credits):
             self.hide_box()
         else:
             if not self.box:
                 video = following["video"]
                 self.box = Box("streamflix-next.xml", backend.PATH, "Default", "1080i")
+                self.box.paused = paused
+                self.box.focus = 11 if paused else 10
+                self.box.setProperty("hide", tr("Resume") if paused else tr("Hide"))
                 self.box.setProperty("poster", backend.image(following["poster"]))
                 self.box.setProperty("episode", "S%d E%d" % (video["season"], video["number"]))
                 self.box.setProperty("title", playback.episode_title(video))
                 self.box.show()
             self.box.setProperty("countdown", tr("Starts in %ds") % max(0, remaining - autoplay_buffer())
-                                 if autoplay() else tr("Next episode ready"))
+                                 if autoplay() and not paused else tr("Next episode ready"))
 
     def hide_box(self):
         if self.box:
