@@ -1,0 +1,85 @@
+"""Run: python3 tests/test_search.py"""
+import sys
+import tempfile
+import threading
+import time
+from collections import defaultdict
+from pathlib import Path
+from unittest.mock import MagicMock
+
+sys.dont_write_bytecode = True
+for name in ("xbmc", "xbmcaddon", "xbmcgui", "xbmcvfs"):
+    sys.modules[name] = MagicMock()
+sys.modules["xbmcgui"].WindowXML = object
+profile = tempfile.mkdtemp()
+sys.modules["xbmcaddon"].Addon.return_value.getAddonInfo.side_effect = lambda name: name
+sys.modules["xbmcvfs"].translatePath.side_effect = lambda name: profile if name == "profile" else str(
+    Path(__file__).parent.parent / "plugin.video.streamflix")
+sys.path.insert(0, str(Path(__file__).parent.parent / "plugin.video.streamflix"))
+import app
+import backend
+from profiles import Profiles
+from store import Store
+
+app.tr = lambda text: text
+answers = {"A": [{"type": "movie", "id": "1", "title": "Film"}], "B": [], "C": backend.BackendError("down"),
+           "D": [{"type": "tv", "id": "1", "title": "Serie"}, {"type": "tv", "id": "2", "title": "Serie 2"}]}
+
+
+def api(path, provider, q):
+    if isinstance(answers[provider], Exception):
+        raise answers[provider]
+    return answers[provider]
+
+
+backend.api = api
+window = app.App()
+window.lock, window.closed = threading.RLock(), threading.Event()
+window.store = Store(profile + "/test.db")
+window.profiles = Profiles(profile)
+window.provider = "A"
+window.providers = [dict(name=n, language=l, iptv=i, logo="") for n, l, i in (
+    ("A", "it", False), ("B", "it", False), ("C", "it", False), ("D", "it", False), ("TV", "it", True), ("E", "en", False))]
+window.pages, window.cards, properties = [], {}, defaultdict(str)
+window.setProperty = properties.__setitem__
+window.getProperty = properties.__getitem__
+window.getFocusId = lambda: app.SIDEBAR
+window.focus = lambda id: None
+controls = defaultdict(MagicMock)
+controls[app.SIDEBAR].size.return_value = 0
+window.getControl = controls.__getitem__
+informed = []
+window.inform = informed.append
+select = app.xbmcgui.Dialog.return_value.select
+
+select.return_value = 1
+assert window.search_everywhere() == ["A", "B", "C", "D"], "same language, and no live TV"
+select.return_value = 0
+assert window.search_everywhere() == []
+select.return_value = -1
+assert window.search_everywhere() is None
+
+window.providers, loaded = [], window.providers
+assert window.search_everywhere() == []
+window.providers = loaded
+
+window.search_all("x", ["A", "B", "C", "D"])
+deadline = time.time() + 5
+while not informed and time.time() < deadline:
+    time.sleep(0.01)
+assert informed == ["No answer from: C"], "one that fails does not stop the others"
+rows = {properties["row.%d" % i] for i in range(2)}
+assert rows == {"A  •  1", "D  •  2"} and not properties["row.2"] and not properties["empty"]
+
+card = next(c for cards in window.cards.values() for c in cards if c.provider == "D")
+window.load = lambda work, done: None
+window.open(card)
+assert window.provider == "D" == window.store.pref("provider"), "opening a result moves to its provider"
+
+informed.clear()
+answers["D"] = answers["A"] = []
+window.search_all("x", ["A", "D"])
+while properties["empty"] != "No results" and time.time() < deadline:
+    time.sleep(0.01)
+assert properties["empty"] == "No results"
+print("ok")

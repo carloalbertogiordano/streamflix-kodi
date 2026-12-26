@@ -1,6 +1,7 @@
 """StreamFlix's TV interface as a Kodi window."""
 import threading
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 
 import xbmc
 import xbmcaddon
@@ -17,6 +18,7 @@ SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON, TO_CONTENT 
 GRID, EPISODES, PROVIDERS, PROFILES, FIRST_ROW, ROWS = 400, 500, 600, 700, 2000, 24
 RUNNING = "streamflix.running"
 HERO_SECONDS = 8
+SEARCHES = 4  # Providers searched at the same time, to spare memory.
 
 DNS = [  # StreamFlix's own list.
     (tr("System DNS"), ""),
@@ -66,14 +68,16 @@ def progress(video):
 class Card:
     """Something selectable: a show, a season, or a playable video when `video` is set."""
 
-    def __init__(self, show, label, label2="", video=None, season=None, poster=None, plot="", recent=False):
+    def __init__(self, show, label, label2="", video=None, season=None, poster=None, plot="", recent=False,
+                 provider=None):
         self.show, self.label, self.label2, self.video, self.season = show, label, label2, video, season
         self.poster, self.plot, self.recent = poster or show.get("poster") or show.get("banner"), plot, recent
+        self.provider = provider  # Only when it may not be the current one.
 
     @classmethod
-    def of(cls, show):
+    def of(cls, show, provider=None):
         """Also takes a person, as made by person_card()."""
-        return cls(show, show["title"], (show.get("released") or "")[:4])
+        return cls(show, show["title"], (show.get("released") or "")[:4], provider=provider)
 
 
 def person_card(person):
@@ -229,7 +233,10 @@ class App(xbmcgui.WindowXML):
             self.push({"view": "home", "section": section, "hero": [], "favorites": True}, reset=True)
         elif section == "search":
             query = xbmcgui.Dialog().input(tr("Search"))
-            if query:
+            everywhere = query and self.search_everywhere()
+            if everywhere:
+                self.search_all(query, everywhere)
+            elif query and everywhere is not None:
                 self.load(lambda: backend.api("search", provider=self.provider, q=query),
                           lambda shows: self.push({"view": "grid", "section": section, "shows": shows,
                                                    "title": tr("Results for “%s”") % query}, reset=True))
@@ -238,6 +245,58 @@ class App(xbmcgui.WindowXML):
             self.load(lambda: backend.api(section, provider=self.provider, page=1),
                       lambda shows: self.push({"view": "grid", "section": section, "shows": shows, "title": title,
                                                "more": section, "number": 1}, reset=True))
+
+    def search_everywhere(self):
+        """The providers to search, none for just the current one, or None if the user goes back."""
+        current = next((p for p in self.providers if p["name"] == self.provider), None)
+        similar = [p["name"] for p in self.providers  # Empty if the list did not load.
+                   if p["language"] == current["language"] and p["iptv"] == current["iptv"]]
+        if len(similar) < 2:
+            return []
+        picked = xbmcgui.Dialog().select(tr("Search in"), [self.provider, tr("All %d providers in this language") % len(similar)],
+                                         preselect=1 if self.store.pref("search_all") else 0)
+        if picked < 0:
+            return None
+        self.store.set_pref("search_all", "1" if picked else "")
+        return similar if picked else []
+
+    def search_all(self, query, providers):
+        """One row per provider, added below the others as soon as it answers, so nothing moves under the cursor."""
+        page = {"view": "home", "section": "search", "hero": [], "results": [], "status": tr("Searching…")}
+        self.push(page, reset=True)
+        missing = list(providers)
+        failed = []
+
+        def search(provider):
+            shows = []
+            try:
+                shows = backend.api("search", provider=provider, q=query)
+            except backend.BackendError as e:
+                xbmc.log("StreamFlix: search in %s: %s" % (provider, e), xbmc.LOGWARNING)
+                failed.append(provider)
+            with self.lock:
+                missing.remove(provider)
+                if shows:
+                    page["results"].append((provider, shows))
+                page["status"] = "" if page["results"] else tr("Searching…") if missing else tr("No results")
+                if self.page is not page or self.closed.is_set():
+                    return
+                self.setProperty("empty", page["status"])
+                if shows and len(page["results"]) <= ROWS:
+                    self.fill_row(len(page["results"]) - 1, *self.result_row(provider, shows))
+                    if len(page["results"]) == 1 and self.getFocusId() == SIDEBAR:
+                        self.focus(FIRST_ROW)
+                if failed and not missing:
+                    self.inform(tr("No answer from: %s") % ", ".join(failed))
+
+        executor = ThreadPoolExecutor(SEARCHES)
+        for provider in providers:
+            executor.submit(search, provider)
+        executor.shutdown(wait=False)
+
+    @staticmethod
+    def result_row(provider, shows):
+        return "%s  •  %d" % (provider, len(shows)), [Card.of(s, provider) for s in shows]
 
     def on_providers(self, providers):
         language = xbmc.getLanguage(xbmc.ISO_639_1)
@@ -254,10 +313,13 @@ class App(xbmcgui.WindowXML):
             self.open_section("provider")
 
     def choose_provider(self, provider):
-        self.provider = provider["name"]
-        self.store.set_pref("provider", self.provider)
-        self.fill_sidebar()
+        self.use_provider(provider["name"])
         self.open_section("home")
+
+    def use_provider(self, name):
+        self.provider = name
+        self.store.set_pref("provider", name)
+        self.fill_sidebar()
 
     def choose_profile(self, position):
         if position == len(self.profiles.all):
@@ -320,6 +382,8 @@ class App(xbmcgui.WindowXML):
 
     def open(self, card):
         show = card.show
+        if card.provider and card.provider != self.provider:
+            self.use_provider(card.provider)  # Like StreamFlix, so its history and favorites are at hand.
         if card.video:
             self.play(card)
         elif show["type"] == "person":
@@ -392,6 +456,11 @@ class App(xbmcgui.WindowXML):
         page = self.page
         if page.get("favorites"):
             return self.draw_favorites()
+        if "results" in page:
+            self.setProperty("hero.count", "")
+            self.setProperty("background", "")
+            self.setProperty("empty", page["status"])
+            return self.fill_rows([self.result_row(*r) for r in page["results"]])
         watching = [Card(show, *self.video_labels(show, video), video=video)
                     for show, video in self.store.continue_watching(self.provider)]
         recent = [Card(show, *self.video_labels(show, video), recent=True)
@@ -610,9 +679,11 @@ class App(xbmcgui.WindowXML):
     def fill_rows(self, rows):
         rows = [r for r in rows if r[1]][:ROWS]
         for i in range(ROWS):
-            title, cards = rows[i] if i < len(rows) else ("", [])
-            self.setProperty("row.%d" % i, title)
-            self.fill(FIRST_ROW + i, cards)
+            self.fill_row(i, *(rows[i] if i < len(rows) else ("", [])))
+
+    def fill_row(self, i, title, cards):
+        self.setProperty("row.%d" % i, title)
+        self.fill(FIRST_ROW + i, cards)
 
     def fill(self, id, cards):
         if not cards and not self.cards.get(id):
@@ -623,7 +694,8 @@ class App(xbmcgui.WindowXML):
         control.addItems(self.items(cards))
 
     def items(self, cards):
-        favorites, watched, positions = self.store.badges(self.provider)
+        provider = cards and cards[0].provider or self.provider  # The same for a whole row.
+        favorites, watched, positions = self.store.badges(provider)
         known = {}
         items = []
         for card in cards:
@@ -634,7 +706,7 @@ class App(xbmcgui.WindowXML):
             if card.video:
                 key = (show["type"], show["id"])
                 if key not in known:
-                    known[key] = self.store.videos(self.provider, show)
+                    known[key] = self.store.videos(provider, show)
                 state = known[key].get((card.video["season"], card.video["number"]))
                 item.setProperty("progress", progress(state))
                 item.setProperty("watched", "1" if state and state["watched_at"] else "")
@@ -779,7 +851,7 @@ class App(xbmcgui.WindowXML):
             card = Card.of(page["show"])
         if not card or card.season is not None or card.show["type"] == "person":
             return
-        show, provider = card.show, self.provider
+        show, provider = card.show, card.provider or self.provider
         known = self.store.videos(provider, show)
         is_movie = show["type"] == "movie"
         video = movie(show) if is_movie else card.video

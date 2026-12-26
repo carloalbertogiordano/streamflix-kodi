@@ -26,6 +26,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Resume where you stopped, with progress bars and watched marks
 - Mark a series as watched up to an episode, earlier seasons included
 - Next episode played automatically, with an "up next" box
+- Search in one provider, or in all those of the same language at once
 - Intros of TV series skipped with a button or always, where [TheIntroDB](https://theintrodb.org) knows them
 - Profiles, each with its own provider, history and favorites
 - Audio tracks and subtitles chosen from Kodi's normal player menus
@@ -99,6 +100,11 @@ Everything works with a remote control, a keyboard or the Kore app.
 ### Sidebar
 
 From top to bottom: profile, provider, Search, Home, Movies, TV series, Favorites, Settings.
+
+### Search
+
+After typing, choose whether to search only the current provider or all those in its language. Each provider gets a row as
+soon as it answers. Opening a title switches to its provider.
 
 ### Continue watching
 

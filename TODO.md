@@ -10,10 +10,6 @@ What is planned, in order. Move finished features to the list in the [README](RE
 
 ## Features
 
-- [ ] **Global search**: search all the providers of the current provider's language at once, like StreamFlix does.
-  One row per provider, shown as soon as it answers; those with results come first, those that fail do not stop the others.
-  Live TV providers are searched only from another live TV provider. Opening a result must use the provider it came from,
-  also for favorites and history. Watch the memory with many providers at once on a 2 GB device.
 - [ ] **Choose the video server** by hand, for when the automatic one works badly.
 - [ ] **Browse by genre.** The backend already supports it.
 - [ ] **More than the first page** of search results and filmographies.

@@ -394,3 +394,19 @@ msgstr ""
 msgctxt "#32098"
 msgid "Always"
 msgstr ""
+
+msgctxt "#32099"
+msgid "Search in"
+msgstr ""
+
+msgctxt "#32100"
+msgid "All %d providers in this language"
+msgstr ""
+
+msgctxt "#32101"
+msgid "Searching…"
+msgstr ""
+
+msgctxt "#32102"
+msgid "No answer from: %s"
+msgstr ""

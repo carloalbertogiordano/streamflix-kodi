@@ -394,3 +394,19 @@ msgstr "Mostra un pulsante"
 msgctxt "#32098"
 msgid "Always"
 msgstr "Sempre"
+
+msgctxt "#32099"
+msgid "Search in"
+msgstr "Cerca in"
+
+msgctxt "#32100"
+msgid "All %d providers in this language"
+msgstr "Tutti i %d provider in questa lingua"
+
+msgctxt "#32101"
+msgid "Searching…"
+msgstr "Ricerca in corso…"
+
+msgctxt "#32102"
+msgid "No answer from: %s"
+msgstr "Nessuna risposta da: %s"
