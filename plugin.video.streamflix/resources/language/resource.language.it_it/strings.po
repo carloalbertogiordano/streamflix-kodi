@@ -426,3 +426,31 @@ msgstr "Nessun genere in questo provider"
 msgctxt "#32106"
 msgid "Search in the other providers"
 msgstr "Cerca negli altri provider"
+
+msgctxt "#32107"
+msgid "PIN of %s"
+msgstr "PIN di %s"
+
+msgctxt "#32108"
+msgid "Wrong PIN"
+msgstr "PIN sbagliato"
+
+msgctxt "#32109"
+msgid "New PIN"
+msgstr "Nuovo PIN"
+
+msgctxt "#32110"
+msgid "Repeat the PIN"
+msgstr "Ripeti il PIN"
+
+msgctxt "#32111"
+msgid "The two PINs are different"
+msgstr "I due PIN sono diversi"
+
+msgctxt "#32112"
+msgid "Remove PIN"
+msgstr "Togli il PIN"
+
+msgctxt "#32113"
+msgid "Lock with a PIN"
+msgstr "Blocca con un PIN"

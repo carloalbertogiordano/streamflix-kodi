@@ -4,8 +4,6 @@ What is planned, in order. Move finished features to the list in the [README](RE
 
 ## Features
 
-- [ ] Subtitles from SubDL, with a personal key.
-- [ ] Parental control with a PIN.
 - [ ] Backup and restore from the add-on. Today it is a folder to copy by hand.
 - [ ] Color themes.
 

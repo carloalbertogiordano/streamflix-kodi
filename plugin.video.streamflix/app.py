@@ -112,6 +112,7 @@ class App(xbmcgui.WindowXML):
     def open_profile(self):
         self.store = Store(self.profiles.database())
         self.provider = self.store.pref("provider")
+        self.locked = "pin" in self.profiles.current
 
     # Kodi callbacks
 
@@ -227,6 +228,8 @@ class App(xbmcgui.WindowXML):
             self.close()
 
     def open_section(self, section):
+        if self.locked:
+            section = "profile"
         if section == "provider" and not self.providers:  # It did not load at the start.
             self.load(lambda: backend.api("providers"), self.on_providers)
         elif section == "provider":
@@ -333,6 +336,7 @@ class App(xbmcgui.WindowXML):
 
     def enter(self):
         """Goes to the home page, or to the provider choice when there is none yet."""
+        self.locked = self.locked and not self.unlock(self.profiles.current)
         self.fill_sidebar()
         if any(p["name"] == self.provider for p in self.providers):
             self.open_section("home")
@@ -359,17 +363,44 @@ class App(xbmcgui.WindowXML):
             self.switch_profile(self.profiles.all[position]["id"])
 
     def switch_profile(self, id):
-        self.profiles.switch(id)
-        self.open_profile()
-        self.enter()
+        if id == self.profiles.active and not self.locked:
+            return self.open_section("home")
+        if self.unlock(next(p for p in self.profiles.all if p["id"] == id)):
+            self.profiles.switch(id)
+            self.open_profile()
+            self.locked = False
+            self.enter()
+
+    def unlock(self, profile):
+        """Asks for the PIN of the profile, if it has one."""
+        if "pin" not in profile:
+            return True
+        typed = self.ask_pin(tr("PIN of %s") % profile["name"])
+        if typed and self.profiles.digest(profile, typed) != profile["pin"]:
+            self.inform(tr("Wrong PIN"))
+            return False
+        return bool(typed)
+
+    @staticmethod
+    def ask_pin(heading):
+        return xbmcgui.Dialog().numeric(0, heading, "", True)
+
+    def change_pin(self, profile):
+        pin = "" if "pin" in profile else self.ask_pin(tr("New PIN"))
+        if pin and self.ask_pin(tr("Repeat the PIN")) != pin:
+            return self.inform(tr("The two PINs are different"))
+        self.profiles.set_pin(profile, pin)
 
     def profile_options(self):
         position = self.getControl(PROFILES).getSelectedPosition()
         if position == len(self.profiles.all):
             return
         profile = self.profiles.all[position]
-        labels = [tr("Switch to this profile"), tr("Rename"), tr("Change color"), tr("Delete")]
+        labels = [tr("Switch to this profile"), tr("Rename"), tr("Change color"),
+                  tr("Remove PIN") if "pin" in profile else tr("Lock with a PIN"), tr("Delete")]
         picked = xbmcgui.Dialog().contextmenu(labels if len(self.profiles.all) > 1 else labels[:-1])
+        if picked > 0 and not self.unlock(profile):
+            return
         if picked == 0:
             self.switch_profile(profile["id"])
         elif picked == 1:
@@ -381,11 +412,14 @@ class App(xbmcgui.WindowXML):
                                             preselect=COLORS.index(profile["color"]))
             if color >= 0:
                 profile["color"] = COLORS[color]
-        elif picked == 3 and xbmcgui.Dialog().yesno(tr("Delete profile"), tr("Are you sure you want to delete “%s”?") % profile["name"]):
+        elif picked == 3:
+            self.change_pin(profile)
+        elif picked == 4 and xbmcgui.Dialog().yesno(tr("Delete profile"), tr("Are you sure you want to delete “%s”?") % profile["name"]):
             was_active = profile["id"] == self.profiles.active
             self.profiles.delete(profile)
             if was_active:
-                return self.switch_profile(self.profiles.active)
+                self.open_profile()
+                return self.enter()
         if picked > 0:
             self.profiles.save()
             self.fill_sidebar()
@@ -394,7 +428,7 @@ class App(xbmcgui.WindowXML):
     def draw_profiles(self):
         self.setProperty("title", tr("Who is watching?"))
         items = []
-        for name, color in [(p["name"], p["color"]) for p in self.profiles.all] + [(tr("Add profile"), "FF404040")]:
+        for name, color in [(p["name"] + ("  (PIN)" if "pin" in p else ""), p["color"]) for p in self.profiles.all] + [(tr("Add profile"), "FF404040")]:
             item = xbmcgui.ListItem(name, "+" if color == "FF404040" else name[0].upper(), offscreen=True)
             item.setProperty("color", color)
             items.append(item)

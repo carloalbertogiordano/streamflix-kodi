@@ -1,4 +1,5 @@
 """Who is watching. Each profile has its own database, so nothing else needs to know about profiles."""
+import hashlib
 import json
 import os
 import uuid
@@ -40,6 +41,18 @@ class Profiles:
 
     def create(self, name):
         self.all.append({"id": uuid.uuid4().hex, "name": name[:NAME_LENGTH], "color": COLORS[len(self.all) % len(COLORS)]})
+        self.save()
+
+    @staticmethod
+    def digest(profile, pin):
+        # shortcut: keeps the PIN out of plain sight only. Whoever can read these files can also remove it.
+        return hashlib.sha256((profile["id"] + pin).encode()).hexdigest()
+
+    def set_pin(self, profile, pin):
+        """An empty one removes it."""
+        profile.pop("pin", None)
+        if pin:
+            profile["pin"] = self.digest(profile, pin)
         self.save()
 
     def delete(self, profile):

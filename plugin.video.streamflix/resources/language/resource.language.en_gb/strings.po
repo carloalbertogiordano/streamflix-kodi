@@ -426,3 +426,31 @@ msgstr ""
 msgctxt "#32106"
 msgid "Search in the other providers"
 msgstr ""
+
+msgctxt "#32107"
+msgid "PIN of %s"
+msgstr ""
+
+msgctxt "#32108"
+msgid "Wrong PIN"
+msgstr ""
+
+msgctxt "#32109"
+msgid "New PIN"
+msgstr ""
+
+msgctxt "#32110"
+msgid "Repeat the PIN"
+msgstr ""
+
+msgctxt "#32111"
+msgid "The two PINs are different"
+msgstr ""
+
+msgctxt "#32112"
+msgid "Remove PIN"
+msgstr ""
+
+msgctxt "#32113"
+msgid "Lock with a PIN"
+msgstr ""

@@ -41,7 +41,7 @@ window = app.App()
 window.lock, window.closed = threading.RLock(), threading.Event()
 window.store = Store(profile + "/test.db")
 window.profiles = Profiles(profile)
-window.provider = "A"
+window.provider, window.locked = "A", False
 window.providers = [dict(name=n, language=l, iptv=i, logo="") for n, l, i in (
     ("A", "it", False), ("B", "it", False), ("C", "it", False), ("D", "it", False), ("TV", "it", True), ("E", "en", False))]
 window.pages, window.cards, properties = [], {}, defaultdict(str)
@@ -119,4 +119,35 @@ window.selected = lambda id: app.Card.of({"type": "movie", "id": "9", "title": "
 app.xbmcgui.Dialog.return_value.contextmenu.side_effect = lambda labels: labels.index("Search in the other providers")
 window.options()
 assert searched == [("Film", ["B", "C", "D"])]
+
+# A profile with a PIN shows nothing before it.
+window.fill_sidebar = window.draw = lambda: None
+window.remember_focus = lambda: None
+window.push = lambda page, reset=False: shown.append(page["view"])
+backend.home = lambda provider: []
+typed = []
+app.xbmcgui.Dialog.return_value.numeric.side_effect = lambda *args: typed.pop(0)
+window.profiles.create("Anna")
+anna = window.profiles.all[1]
+window.profiles.set_pin(anna, "1234")
+
+
+def enter(*pins):
+    typed[:] = pins
+    shown.clear()
+    window.switch_profile(anna["id"])
+    return shown
+
+
+shown = []
+assert enter("1111") == enter("") == [] and window.profiles.active == "default", "a wrong PIN changes nothing"
+assert enter("1234") == ["providers"] and window.profiles.active == anna["id"]
+window.open_profile()  # As after a restart.
+typed[:] = [""]
+shown.clear()
+window.enter()
+for section in ("home", "settings", "favorites", "provider"):
+    window.open_section(section)
+assert set(shown) == {"profiles"} and window.locked
+assert enter("1234") == ["providers"] and not window.locked
 print("ok")

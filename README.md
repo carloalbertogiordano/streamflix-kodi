@@ -29,7 +29,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - A minute of video kept ready. After an outage it goes on from the same point, in a lower quality if the connection is too slow
 - Search in one provider, or in all those of the same language at once
 - Intros of TV series skipped with a button or always, where [TheIntroDB](https://theintrodb.org) knows them
-- Profiles, each with its own provider, history and favorites
+- Profiles, each with its own provider, history and favorites, and a PIN if you like
 - Audio tracks and subtitles chosen from Kodi's normal player menus, and remembered for each show
 - DNS over HTTPS, and a way to change a provider's address when its site moves
 
@@ -147,12 +147,20 @@ Add a title with the button on its page, or from the options. In Favorites, the 
 
 Select the colored square at the top of the sidebar. **Add profile** creates a profile. To rename it, change its color or
 delete it, select it and open the options. Deleting a profile also deletes its history and favorites.
-Profiles have no password.
+A profile can be locked with a PIN from its options. The PIN is asked when you enter it, also after a restart, and before changing or
+deleting it. It keeps family members out, not someone who can read the files of the device: if you forget it, delete the `pin` entry
+from `profiles.json`.
 
 ### Audio and subtitles
 
 While a video plays, open Kodi's player menu and use the audio and subtitle settings. Kore can change them too.
 What you choose for a movie or a series is kept for the next times and the next episodes.
+
+If the subtitles you need are missing, Kodi can look for them elsewhere. For [SubDL](https://subdl.com):
+
+1. In Kodi, install **SubDL** from the official repository: Add-ons, Install from repository, Subtitles.
+2. Create a free key at <https://subdl.com/panel/api> and write it in that add-on's settings.
+3. While a video plays, open the subtitle settings and choose **Download subtitle**.
 
 Fast forward and rewind jump 10 seconds at each press, because these streams cannot play at another speed.
 
