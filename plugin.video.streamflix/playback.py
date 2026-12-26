@@ -16,9 +16,12 @@ def episode_title(video):
     return tr("Episode %d") % video["number"] if title in ("", str(video["number"])) else title
 
 
-def start(store, provider, show, video, stream):
+def start(store, provider, show, video, stream, position=None):
+    """Plays from `position`, or from where it was left."""
     url, hls, subtitles = stream
-    state = store.videos(provider, show).get((video["season"], video["number"]))
+    if position is None:
+        state = store.videos(provider, show).get((video["season"], video["number"]))
+        position = state["position"] if state else 0
     item = xbmcgui.ListItem(show["title"], path=url, offscreen=True)
     item.setArt({"poster": backend.image(show.get("poster")), "thumb": backend.image(show.get("poster")),
                  "fanart": backend.image(show.get("banner"))})
@@ -35,8 +38,8 @@ def start(store, provider, show, video, stream):
     if hls:
         item.setMimeType("application/vnd.apple.mpegurl")
         item.setContentLookup(False)
-    if state and state["position"] > RESUME_FROM:
-        item.setProperty("StartOffset", str(state["position"]))
+    if position > RESUME_FROM:
+        item.setProperty("StartOffset", str(position))
     item.setSubtitles(subtitles)
     xbmcgui.Window(10000).setProperty(PLAYING, json.dumps({
         "url": url, "provider": provider, "database": store.path,

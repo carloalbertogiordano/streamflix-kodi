@@ -190,6 +190,14 @@ def release(url):
     about("release", url)
 
 
+def reachable(url):
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:
+            return bool(response.read(1))
+    except (OSError, ValueError):
+        return False
+
+
 def about(name, url):
     token = parse_qs(urlparse(url).query).get("token")
     if not token or not url.startswith(BASE):

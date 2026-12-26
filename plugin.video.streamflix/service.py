@@ -20,6 +20,7 @@ SAVE_EVERY = 10  # Seconds, like everything below. The last two are StreamFlix's
 STREAM_LIFETIME = 600
 PREPARE_NEXT = 60
 OFFER_NEXT = 30
+ENDED = 6  # Seconds. With more left than this, the video broke off.
 SKIP = 10  # Seconds.
 RETRY_AFTER = 60  # A video that breaks again sooner than this is tried again more and more slowly.
 CLOSING = 5  # Kodi may report the end of a replaced video more than once.
@@ -130,11 +131,13 @@ class Player(xbmc.Player):
         self.slow = 0
         self.replaced_at = 0  # When start_again() closed the old stream.
         self.lowering = None  # (bandwidth, Future of resolve_again()).
+        self.starting = None  # The next episode, until it plays.
+        self.started_at = 0
 
     def onAVStarted(self):
         self.save()
         self.give_up()
-        self.current = self.lowering = None
+        self.current = self.lowering = self.starting = None
         self.held = False
         self.slow = self.skip = 0
         self.end_intro()
@@ -179,26 +182,32 @@ class Player(xbmc.Player):
         self.hide_box()
         self.hidden = False
         self.end_intro()
-        if time.time() - self.replaced_at > CLOSING:  # Closing the old stream is not the user stopping.
-            self.give_up()
+        if time.time() - self.replaced_at <= CLOSING:  # Closing the old stream is not the user stopping.
+            return
+        opening = self.lost and self.lost.get("opening") and self.lost
+        if not opening and time.time() - self.started_at < OPENING:
+            opening = self.starting
+        self.give_up()
+        # Kodi reports a stream that does not open in the same way as the user stopping.
+        if opening and not backend.reachable(opening["url"]):
+            self.lost, self.starting = opening, None
+            self.try_at = time.time() + 5
 
     def onPlayBackError(self):
-        lost, finding = self.lost, self.finding
         self.onPlayBackStopped()
-        self.lost, self.finding = lost, finding  # A new stream that does not open is not the user stopping.
 
     def onPlayBackEnded(self):
         # A dropped connection also "ends" the video, so only the last known position counts.
         now, following = self.current, self.next
         self.onPlayBackStopped()
-        if now and following and now["duration"] - now["position"] <= autoplay_buffer() + 3 and autoplay():
-            self.play_next(following.result())
-        elif now and now["duration"] - now["position"] > OFFER_NEXT:
+        if now and now["duration"] - now["position"] > ENDED:
             self.play_again(now)
+        elif now and following and autoplay():
+            self.play_next(following.result())
 
     def play_again(self, now):
         """The stream broke off: recover() gets a new one and goes on from the saved position."""
-        self.breaks = self.breaks + 1 if self.broken and now["position"] - self.broken["position"] < RETRY_AFTER else 0
+        self.breaks = self.breaks + 1 if self.broken and abs(now["position"] - self.broken["position"]) < RETRY_AFTER else 0
         self.broken = self.lost = now
         now["max"] = affordable(now["url"])
         self.try_at = time.time() + min(2 ** self.breaks - 1, 30)
@@ -243,7 +252,8 @@ class Player(xbmc.Player):
         self.try_at = time.time() + OPENING
         self.replaced_at = time.time() if self.isPlaying() else 0
         backend.release(now["url"])
-        playback.start(self.store, now["provider"], now["show"], now["video"], (url, hls, subtitles))
+        # The saved position is 0 near the end, where a video counts as watched.
+        playback.start(self.store, now["provider"], now["show"], now["video"], (url, hls, subtitles), now.get("position"))
 
     def lower(self, state):
         """Starts the video again from here in a lower quality, if it arrives but too slowly."""
@@ -403,6 +413,9 @@ class Player(xbmc.Player):
                 following["video"], id=following["video"]["episode_id"], poster=following["poster"]))))
             if not following:
                 return
+        self.starting = {k: following[k] for k in ("provider", "show", "video")}
+        self.starting.update(url=following["stream"][0], opening=True)
+        self.started_at = time.time()
         playback.start(self.store, following["provider"], following["show"], following["video"], following["stream"])
 
     def save(self):

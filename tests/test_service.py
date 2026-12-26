@@ -29,6 +29,7 @@ SHOW = {"type": "tv", "id": "s", "title": "Serie", "poster": None, "banner": Non
 backend.show_details = lambda provider, show: {"seasons": [{"number": 1}, {"number": 2}]}
 backend.episodes = lambda provider, show, season: [{"id": "e%d%d" % (season, n), "number": n, "title": "T"} for n in (1, 2)]
 
+backend.reachable = lambda url: True
 player = service.Player()
 ITA, ENG, SUB = ["ita", "Italian"], ["eng", "English"], ["ita", "Full"]
 state = {"audio": ITA, "sub": None}
@@ -53,7 +54,7 @@ player.isPlaying = lambda: False
 
 
 started = []
-playback.start = lambda store, provider, show, video, stream: started.append((video["season"], video["number"]))
+playback.start = lambda store, provider, show, video, stream, position=None: started.append((video["season"], video["number"]))
 backend.resolve = lambda provider, show, video: ("next", True, [])
 
 
@@ -184,7 +185,7 @@ def slow(seconds, arriving=True, lower=1200000):
 
 
 streams = []
-playback.start = lambda store, provider, show, video, stream: streams.append(stream[0])
+playback.start = lambda store, provider, show, video, stream, position=None: streams.append(stream[0])
 backend.resolve = lambda provider, show, video: (backend.BASE + "/manifest.m3u8?token=t", True, [])
 slow(6)
 assert paused[0] and not streams, "a short pause is not enough"
@@ -318,4 +319,41 @@ assert watch(2) == (ENG, SUB), "the next episode keeps audio and subtitles"
 watch(2, {"sub": None})
 assert watch(3) == (ENG, None), "also when they are turned off"
 assert service.same_track(["ita", "Forced"], [["eng", "A"], ["ita", "B"]]) == 1 and service.same_track(["fra", ""], [ITA]) is None
+
+# The next episode does not open: it is tried again, unless the user stops.
+starts = []
+playback.start = lambda store, provider, show, video, stream, position=None: starts.append((video["number"], position))
+following = {"provider": "P", "show": SHOW, "video": dict(video, number=2), "poster": None, "stream": ("n", True, []), "at": clock[0]}
+
+
+def loop(seconds):
+    for _ in range(seconds):
+        clock[0] += 1
+        player.recover()
+        if player.finding:
+            player.finding.result()
+
+
+player.replaced_at = 0
+backend.reachable = lambda url: False
+service.xbmcgui.DialogProgress.return_value.iscanceled.return_value = False
+player.play_next(following)
+loop(5)
+assert starts == [(2, None)]
+for expected in (2, 3):
+    player.onPlayBackStopped()
+    loop(8)
+    assert starts == [(2, None)] * expected, "as long as it takes"
+backend.reachable = lambda url: True
+player.onPlayBackStopped()
+loop(60)
+assert len(starts) == 3 and not player.lost
+
+# It breaks off near the end, where the saved position is already 0.
+player.current = {"url": "u", "provider": "P", "show": SHOW, "video": video, "position": 950, "duration": 1000, "saved": 950}
+starts.clear()
+player.onPlayBackEnded()
+loop(5)
+assert starts == [(1, 950)]
+player.give_up()
 print("ok")
