@@ -32,6 +32,7 @@ player = service.Player()
 player.isPlayingVideo = lambda: True
 player.getPlayingFile = lambda: "url"
 player.getTotalTime = lambda: 1000
+player.isPlaying = lambda: False
 
 
 started = []
@@ -86,6 +87,19 @@ play(1, 970, ended=True)
 addon.getSettingBool.return_value = False
 play(1, 998, ended=True)
 assert len(started) == 3, "not after a dropped connection, nor when switched off"
+
+started.clear()
+play(1, 400, ended=True)
+assert started == [(1, 1)], "a stream that breaks off is resumed"
+play(1, 420, ended=True)
+assert len(started) == 1, "but not over and over at the same point"
+play(1, 600, ended=True)
+assert len(started) == 2
+play(2, 600)
+assert len(started) == 2, "nor when the user stops it"
+player.isPlaying = lambda: True
+play(2, 300, ended=True)
+assert len(started) == 2, "nor over another video"
 
 seeks = []
 player.seekTime = seeks.append

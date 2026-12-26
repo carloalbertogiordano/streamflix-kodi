@@ -19,6 +19,7 @@ SAVE_EVERY = 10  # Seconds, like everything below. The last two are StreamFlix's
 STREAM_LIFETIME = 600
 PREPARE_NEXT = 60
 OFFER_NEXT = 30
+RETRY_AFTER = 60  # A video that breaks again sooner than this is left alone.
 INTRO_BUTTON, INTRO_ALWAYS = 1, 2  # Values of the skip_intro setting. 0 is off.
 
 
@@ -74,6 +75,7 @@ class Player(xbmc.Player):
         self.hidden = False
         self.intro = None  # Future of find_intro(), None once skipped or refused.
         self.intro_box = None
+        self.broken = None  # (episode id, position) of the last video that broke off.
 
     def onAVStarted(self):
         self.save()
@@ -103,6 +105,24 @@ class Player(xbmc.Player):
         self.onPlayBackStopped()
         if now and following and now["duration"] - now["position"] <= autoplay_buffer() + 3 and autoplay():
             self.play_next(following.result())
+        elif now and now["duration"] - now["position"] > OFFER_NEXT:
+            self.play_again(now)
+
+    def play_again(self, now):
+        """The stream broke off: get a new one and go on from the saved position."""
+        id, position = (now["show"]["id"], now["video"]["episode_id"]), now["position"]
+        if self.broken and self.broken[0] == id and abs(position - self.broken[1]) < RETRY_AFTER:
+            xbmc.log("StreamFlix: the video broke off again at %ds" % position, xbmc.LOGERROR)
+            return
+        self.broken = id, position
+        xbmc.log("StreamFlix: the video broke off at %ds, resuming" % position, xbmc.LOGWARNING)
+        try:
+            stream = backend.resolve(now["provider"], now["show"], now["video"])
+        except backend.BackendError as e:
+            xbmc.log("StreamFlix: not resumed: %s" % e, xbmc.LOGERROR)
+            return
+        if not self.isPlaying():  # The user may have started something meanwhile.
+            playback.start(self.store, now["provider"], now["show"], now["video"], stream)
 
     def onPlayBackSpeedChanged(self, speed):
         # Rewinding freezes these streams, and remotes such as Kore always show the button.

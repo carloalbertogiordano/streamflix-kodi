@@ -5,6 +5,8 @@ What is planned, in order. Move finished features to the list in the [README](RE
 ## Ready, to be tried in Kodi and released
 
 - [ ] **Skip intro** (0.5.0): the button, the "always" setting and the jump, during a real episode.
+- [ ] **Videos that break off** (0.5.0): missing pieces are asked for again, and a stream that ends too early is resumed from the
+  same position. Seen once with a real episode, cause unknown.
 
 ## Features
 
