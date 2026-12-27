@@ -10,6 +10,8 @@ trap 'rm -rf "$work"' EXIT
 git clone -q --no-checkout "$source" "$work/src"
 cd "$work/src"
 git checkout -q "$(cat "$root/backend/upstream-commit")"
+# Desktop listens on 127.0.0.1 only after v1.0.15. shortcut: remove this line once backend/upstream-commit is newer.
+sed -i 's/"0\.0\.0\.0"/"127.0.0.1"/; s#//0\.0\.0\.0:#//127.0.0.1:#' desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
 git apply "$root/backend/kodi.patch"
 ./gradlew :desktop:jpackageImage --no-configuration-cache --no-daemon --console=plain
 image=desktop/build/jpackage/streamflix-backend

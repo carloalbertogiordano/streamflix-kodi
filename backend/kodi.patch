@@ -1,5 +1,5 @@
 diff --git a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
-index 6c5ecd3e..f0ca3b6e 100644
+index 5c329b9a..f0ca3b6e 100644
 --- a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
 +++ b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
 @@ -12,6 +12,8 @@ import com.streamflixreborn.streamflix.providers.IptvProvider
@@ -11,15 +11,6 @@ index 6c5ecd3e..f0ca3b6e 100644
  import com.streamflixreborn.streamflix.utils.UserPreferences
  import com.sun.net.httpserver.HttpExchange
  import com.sun.net.httpserver.HttpServer
-@@ -42,7 +44,7 @@ import java.util.concurrent.Executors
- private val backendPort = System.getenv("STREAMFLIX_BACKEND_PORT")?.toIntOrNull() ?: 3001
- 
- fun main() {
--    val server = HttpServer.create(InetSocketAddress("0.0.0.0", backendPort), 0)
-+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", backendPort), 0)
-     server.executor = Executors.newCachedThreadPool()
- 
-     server.createContext("/api/providers") { withCors(it) { handleProviders(it) } }
 @@ -50,8 +52,16 @@ fun main() {
      server.createContext("/api/search") { withCors(it) { handleSearch(it) } }
      server.createContext("/api/movie") { withCors(it) { handleMovie(it) } }
@@ -45,15 +36,6 @@ index 6c5ecd3e..f0ca3b6e 100644
      server.createContext("/api/settings/provider-url") { withCors(it) { handleProviderUrl(it) } }
      server.createContext("/api/backup/save") { withCors(it) { handleBackupSave(it) } }
      server.createContext("/api/backup/list") { withCors(it) { handleBackupList(it) } }
-@@ -78,7 +89,7 @@ fun main() {
-     server.createContext("/assets") { withCors(it) { serveAsset(it) } }
- 
-     server.start()
--    println("StreamFlix backend listening on http://0.0.0.0:$backendPort")
-+    println("StreamFlix backend listening on http://127.0.0.1:$backendPort")
- }
- 
- val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 @@ -89,6 +100,17 @@ data class GenreDto(val id: String, val name: String)
  @Serializable
  data class PeopleDto(val id: String, val name: String, val image: String? = null)
