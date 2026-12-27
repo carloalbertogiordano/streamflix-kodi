@@ -490,3 +490,11 @@ msgstr "Backup ripristinato"
 msgctxt "#32122"
 msgid "Color theme"
 msgstr "Tema colori"
+
+msgctxt "#32123"
+msgid "The video does not start"
+msgstr "Il video non parte"
+
+msgctxt "#32124"
+msgid "The video is stuck: restarting Kodi"
+msgstr "Il video è bloccato: riavvio Kodi"

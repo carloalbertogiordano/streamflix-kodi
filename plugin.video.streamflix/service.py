@@ -26,6 +26,8 @@ UPDATES_AT = 6
 RETRY_AFTER = 60  # A video that breaks again sooner than this is tried again more and more slowly.
 CLOSING = 5  # Kodi may report the end of a replaced video more than once.
 OPENING = 40  # Time for a video to start before trying again.
+RESTART = 65  # Exit code that makes Kodi's launcher start it again.
+RESTARTING = 180  # A video from before the restart is not started again later than this.
 HOLD_AFTER = 3  # Kodi itself holds about 8 seconds of video, so this comes before the picture freezes.
 HOLD_UNTIL = 12
 TOO_SLOW = 8  # Seconds of pause with data arriving that call for a lower quality. Kodi gives up after 20 without a segment.
@@ -134,8 +136,13 @@ class Player(xbmc.Player):
         self.lowering = None  # (bandwidth, Future of resolve_again()).
         self.starting = None  # The next episode, until it plays.
         self.started_at = 0
+        self.asked = self.shown = xbmcgui.Window(10000).getProperty(playback.PLAYING)  # The last video asked for, and the last one that started.
+        self.asked_at = 0
+        self.resumed = None  # What resume() is starting, until a video plays.
 
     def onAVStarted(self):
+        self.shown = xbmcgui.Window(10000).getProperty(playback.PLAYING)
+        self.resumed = None
         self.save()
         self.give_up()
         self.current = self.lowering = self.starting = None
@@ -214,6 +221,45 @@ class Player(xbmc.Player):
         self.try_at = time.time() + min(2 ** self.breaks - 1, 30)
         xbmc.log("StreamFlix: the video broke off at %ds" % now["position"], xbmc.LOGWARNING)
 
+    def unstick(self):
+        """Kodi's player can die while it opens a video. It then looks busy forever, other videos only queue behind it,
+        and Kodi crashes when it closes that player (xbmc issue 31334). So it ends at once, and resume() goes on after the restart."""
+        asked = xbmcgui.Window(10000).getProperty(playback.PLAYING)
+        if asked != self.asked:
+            self.asked, self.asked_at = asked, time.time()
+        if not asked or asked == self.shown or time.time() - self.asked_at < OPENING or not self.isPlaying():
+            return
+        playing = json.loads(asked)
+        state = backend.buffered(playing["url"])
+        if self.getPlayingFile() != playing["url"] or state and state["waiting"]:  # Something else, or just a slow connection.
+            return
+        if not state and time.time() - self.asked_at < 3 * OPENING:  # It cannot be told from a slow one, so give it longer.
+            return
+        self.shown = asked
+        again = self.resumed and self.resumed["video"] == playing["video"] and self.resumed["show"]["id"] == playing["show"]["id"]
+        xbmc.log("StreamFlix: Kodi's player is stuck, restarting Kodi", xbmc.LOGERROR)
+        with open(stuck_path(), "w", encoding="utf-8") as f:
+            json.dump(dict(playing, at=time.time(), times=self.resumed["times"] + 1 if again else 1), f)
+        xbmcgui.Dialog().notification("StreamFlix", tr("The video is stuck: restarting Kodi"), xbmcgui.NOTIFICATION_WARNING)
+        xbmc.Monitor().waitForAbort(3)  # Time to read that.
+        os._exit(RESTART)
+
+    def resume(self):
+        """After unstick(): the same video again, the second time without subtitles, as Kodi was loading them when it happened."""
+        try:
+            with open(stuck_path(), encoding="utf-8") as f:
+                playing = json.load(f)
+            os.remove(stuck_path())
+        except (OSError, ValueError):
+            return
+        if time.time() - playing["at"] > RESTARTING:
+            return
+        if playing["times"] > 2:
+            xbmcgui.Dialog().notification("StreamFlix", tr("The video does not start"), xbmcgui.NOTIFICATION_ERROR)
+            return
+        self.store = Store(playing["database"])
+        self.lost = self.resumed = dict(playing, max=None)
+
     def recover(self):
         """Tries until the video is back, or the user cancels or starts something else."""
         if not self.lost:
@@ -248,6 +294,8 @@ class Player(xbmc.Player):
     def start_again(self, now, stream, bandwidth):
         """If it does not start in time, recover() tries again."""
         url, hls, subtitles = stream
+        if now.get("times") == 2:
+            subtitles = []
         url = backend.limited(url, bandwidth)
         self.lost = dict(now, url=url, max=bandwidth, opening=True)
         self.try_at = time.time() + OPENING
@@ -453,6 +501,10 @@ class Player(xbmc.Player):
                 self.store.queue(done["provider"], show, episode(*found))
 
 
+def stuck_path():
+    return os.path.join(backend.PROFILE, "stuck.json")
+
+
 def tracks_pref(playing):
     return "tracks %s %s %s" % (playing["provider"], playing["show"]["type"], playing["show"]["id"])
 
@@ -504,11 +556,13 @@ def main():
     monitor = xbmc.Monitor()
     player = Player()
     process = start()
+    player.resume()
     day = None
     try:
         while not monitor.waitForAbort(1):
             try:
                 player.poll()
+                player.unstick()
                 player.recover()
                 player.queue_next()
             except Exception:  # Kodi's callbacks can end the video at any point. Leaving would take the backend down too.

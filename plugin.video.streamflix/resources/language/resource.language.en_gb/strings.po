@@ -490,3 +490,11 @@ msgstr ""
 msgctxt "#32122"
 msgid "Color theme"
 msgstr ""
+
+msgctxt "#32123"
+msgid "The video does not start"
+msgstr ""
+
+msgctxt "#32124"
+msgid "The video is stuck: restarting Kodi"
+msgstr ""

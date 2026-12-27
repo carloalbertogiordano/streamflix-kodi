@@ -15,6 +15,8 @@ Nothing planned.
 
 - Video servers that need a browser are left out: a browser does not fit in 2 GB of memory.
 - Linux x86-64 only.
+- Kodi 20's player can die while it opens a video, without a word in the log (seen once, between two episodes, while loading subtitles).
+  The cause is not known; the add-on notices after 40 seconds, restarts Kodi and plays the video again.
 - GitHub turns off the daily check for new StreamFlix Desktop releases after 60 days without a commit here. It has to be turned on
   again from the Actions tab.
 - Most providers have one video server only, so there is no choice of server: another provider is the alternative.

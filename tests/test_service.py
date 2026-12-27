@@ -375,6 +375,70 @@ player.onPlayBackEnded()
 loop(5)
 assert starts == [(1, 950)]
 player.give_up()
+
+# Kodi's player dies while it opens a video: Kodi restarts and tries again, then without subtitles, then no more.
+restarts, streams, waiting = [], [], [0]
+player.isPlaying = lambda: True
+backend.buffered = lambda url: {"waiting": waiting[0], "ahead": 20, "arriving": True, "lower": None}
+backend.resolve = lambda provider, show, video: ("again", True, ["subtitle"])
+clock = [time.time() + 1000]
+service.time.time = lambda: clock[0]
+service.os._exit = restarts.append
+
+
+def ask(url):
+    raw = json.dumps({"url": url, "provider": "P", "database": player.store.path, "show": SHOW, "video": video})
+    service.xbmcgui.Window.return_value.getProperty.return_value = raw
+    player.getPlayingFile = lambda: url
+
+
+def start_video(store, provider, show, video, stream, position=None):
+    streams.append(stream[2])
+    ask("again%d" % len(streams))
+
+
+playback.start = start_video
+
+
+def stuck_loop(seconds):
+    for _ in range(seconds):
+        clock[0] += 1
+        player.unstick()
+
+
+ask("slow")
+waiting[0] = 5
+stuck_loop(100)
+assert not restarts, "a slow connection is not a dead player"
+waiting[0] = 0
+known, backend.buffered = backend.buffered, lambda url: None
+ask("direct file")
+stuck_loop(100)
+assert not restarts, "nor is a slow one that cannot be told apart"
+backend.buffered = known
+ask("dead")
+for times in (1, 2, 3):
+    stuck_loop(service.OPENING)
+    assert len(restarts) == times - 1, "it gets time to start"
+    stuck_loop(5)
+    assert restarts == [service.RESTART] * times
+    player = service.Player()
+    player.isPlaying = lambda: False
+    player.resume()
+    for _ in range(5):
+        clock[0] += 1
+        player.recover()
+        time.sleep(0.02)
+    player.isPlaying = lambda: True
+    player.getPlayingFile = lambda: "again%d" % len(streams)
+assert streams == [["subtitle"], []] and not player.lost
+stuck_loop(100)
+ask("mine")
+player.getPlayingFile = lambda: "from another add-on"
+stuck_loop(100)
+assert len(restarts) == 3
+player.resume()
+assert not player.lost, "only once"
 update = service.xbmc.executebuiltin
 update.reset_mock()
 player.isPlaying = lambda: playing
