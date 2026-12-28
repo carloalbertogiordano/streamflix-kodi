@@ -558,7 +558,7 @@ class App(xbmcgui.WindowXML):
 
     @staticmethod
     def video_labels(show, video):
-        return (show["title"], tr("Movie")) if show["type"] == "movie" else (episode_info(video), show["title"])
+        return show["title"], tr("Movie") if show["type"] == "movie" else episode_info(video)
 
     def draw_favorites(self):
         shows = self.store.favorites(self.provider, self.store.pref("favorites_sort") or "manual")
