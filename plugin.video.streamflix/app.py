@@ -25,6 +25,7 @@ SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON, TO_CONTENT 
 GRID, EPISODES, PROVIDERS, PROFILES, FIRST_ROW, ROWS = 400, 500, 600, 700, 2000, 24
 RUNNING = "streamflix.running"
 HERO_SECONDS = 8
+LEARNED = ("overview", "logo", "banner", "released", "rating", "runtime")
 SEARCHES = 4  # Providers searched at the same time, to spare memory.
 
 DNS = [  # StreamFlix's own list.
@@ -109,6 +110,7 @@ class App(xbmcgui.WindowXML):
         self.pages = []  # The back stack. Each page is a dict with at least "view".
         self.cards = {}  # Cards shown by each list, by control id.
         self.hero = 0
+        self.learned = {}  # What lists leave out, by (provider, type, id).
         self.token = None
         self.moving = None  # (list id, show) while a favorite is being moved.
         self.ready = False
@@ -540,8 +542,9 @@ class App(xbmcgui.WindowXML):
             return self.fill_rows([self.result_row(*r) for r in page["results"]])
         watching = [Card(show, *self.video_labels(show, video), video=video)
                     for show, video in self.store.continue_watching(self.provider)]
+        unfinished = {(c.show["type"], c.show["id"]) for c in watching}
         recent = [Card(show, *self.video_labels(show, video), recent=True)
-                  for show, video in self.store.recently_watched(self.provider)]
+                  for show, video in self.store.recently_watched(self.provider) if (show["type"], show["id"]) not in unfinished]
         if not xbmcaddon.Addon(backend.ID).getSettingBool("recently_watched"):
             recent = []
         favorites = [Card.of(s) for s in self.store.favorites(self.provider)]
@@ -605,12 +608,45 @@ class App(xbmcgui.WindowXML):
 
     def show_hero(self, index):
         self.hero = index % len(self.page["hero"])
-        show = self.page["hero"][self.hero]
         self.setProperty("hero.index", str(self.hero))
+        self.describe(self.shown())
+        self.learn(self.shown())
+        self.learn(self.page["hero"][(self.hero + 1) % len(self.page["hero"])])  # So its plot is there from the start.
+
+    def shown(self):
+        """The show described on top of the home page."""
+        page = self.page
+        return page["hero"][self.hero] if page["view"] == "home" and page["hero"] else None
+
+    def describe(self, show):
+        show = dict(self.learned.get(self.key(show), {}), **{k: v for k, v in show.items() if v})
         self.setProperty("hero.title", show["title"])
         self.setProperty("hero.meta", meta(show))
         self.setProperty("hero.plot", show.get("overview") or "")
         self.setProperty("background", backend.image(show.get("banner") or show.get("poster")))
+
+    def key(self, show):
+        return self.provider, show["type"], show["id"]
+
+    def learn(self, show):
+        """Asks once for the details of a show listed without a plot, and describes it again if it is still there."""
+        provider, key = self.provider, self.key(show)
+        if show.get("overview") or key in self.learned:
+            return
+        self.learned[key] = {}
+
+        def run():
+            try:
+                details = backend.show_details(provider, show)
+            except backend.BackendError as e:
+                xbmc.log("StreamFlix: no details: %s" % e, xbmc.LOGWARNING)
+                return
+            with self.lock:
+                self.learned[key] = {k: details[k] for k in LEARNED if details.get(k)}
+                if self.shown() is show and not self.closed.is_set():
+                    self.describe(show)
+
+        threading.Thread(target=run, daemon=True).start()
 
     def rotate_hero(self):
         while not self.closed.wait(HERO_SECONDS):

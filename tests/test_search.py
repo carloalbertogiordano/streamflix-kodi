@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "plugin.video.streamflix")
 import app
 import backend
 from profiles import Profiles
-from store import Store
+from store import Store, movie
 
 app.tr = lambda text: text
 answers = {"A": [{"type": "movie", "id": "1", "title": "Film"}], "B": [], "C": backend.BackendError("down"),
@@ -119,6 +119,24 @@ window.selected = lambda id: app.Card.of({"type": "movie", "id": "9", "title": "
 app.xbmcgui.Dialog.return_value.contextmenu.side_effect = lambda labels: labels.index("Search in the other providers")
 window.options()
 assert searched == [("Film", ["B", "C", "D"])]
+
+# The home page: plots that the list leaves out, and nothing twice.
+del window.selected
+window.hero, window.learned, asked = 0, {}, []
+films = [{"type": "movie", "id": str(i), "title": "Film %d" % i, "overview": None} for i in range(3)]
+backend.show_details = lambda provider, show: asked.append(show["id"]) or {"overview": "Plot " + show["id"], "title": "Other"}
+window.pages = [{"view": "home", "hero": films, "rows": []}]
+for film in films[:2]:
+    window.store.played("A", film, movie(film))
+window.store.progress("A", films[0], movie(films[0]), 60, 600)
+window.draw_home()
+while properties["hero.plot"] != "Plot 0" or len(asked) < 2:
+    time.sleep(0.01)
+assert properties["hero.title"] == "Film 0" and sorted(asked) == ["0", "1"], "this one and the next"
+window.show_hero(0)
+assert len(asked) == 2, "asked only once"
+assert [c.show["id"] for c in window.cards[app.FIRST_ROW]] == ["0"]
+assert [c.show["id"] for c in window.cards[app.FIRST_ROW + 1]] == ["1"], "what is still to finish is not repeated"
 
 # A profile with a PIN shows nothing before it.
 window.fill_sidebar = window.draw = lambda: None
