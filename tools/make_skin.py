@@ -53,7 +53,7 @@ def textures():
     for x in range(256):
         for y in range(144):
             # StreamFlix fades from the left; the bottom fade keeps the row titles readable.
-            fade.putpixel((x, y), (255, 255, 255, int(255 * min(1, max(1 - x / 150, 0.15, (y - 80) / 64)))))
+            fade.putpixel((x, y), (255, 255, 255, int(255 * min(1, max(1 - (x / 170) ** 2, 0.15, (y - 80) / 64)))))
     fade.save(media / "gradient.png")
 
 
@@ -74,7 +74,8 @@ def label(x, y, w, h, text, font="font27", color="FFFFFFFF", extra=""):
 
 
 def textbox(x, y, w, h, text, font="font27", color="B3FFFFFF"):
-    return label(x, y, w, h, text, font, color).replace('type="label"', 'type="textbox"')
+    """A line of font27 is 35 high, and the last one needs 8 more: other heights cut it."""
+    return label(x, y, w, h, text, font, color, '<autoscroll delay="6000" time="2500" repeat="8000">true</autoscroll>').replace('type="label"', 'type="textbox"')
 
 
 def button(id, x, y, w, text, nav, icon=""):
@@ -132,16 +133,16 @@ def nav(left=10, right=None, up=None, down=None):
 
 def poster_card(focused):
     return card(286, 266, 400, [
-        label(8, 418, 266, 32, "$INFO[ListItem.Label2]", "font25_title", "99FFFFFF"),
-        label(8, 450, 266, 72, "$INFO[ListItem.Label]", "font27", extra="<wrapmultiline>true</wrapmultiline>"),
+        label(8, 418, 266, 36, "$INFO[ListItem.Label]", "font27", extra="<scroll>true</scroll>" if focused else ""),
+        label(8, 454, 266, 36, "$INFO[ListItem.Label2]", "font27", "B3FFFFFF"),
     ], focused)
 
 
 def episode_card(focused):
     return card(660, 640, 360, [
-        label(8, 384, 640, 36, "$INFO[ListItem.Label2]", "font27", "B3FFFFFF", "<align>center</align>"),
-        label(8, 422, 640, 44, "$INFO[ListItem.Label]", "font32", extra="<align>center</align>"),
-        textbox(20, 476, 620, 170, item("plot"), "font25_title"),
+        label(8, 384, 640, 36, "$INFO[ListItem.Label2]", "font27", "B3FFFFFF"),
+        label(8, 422, 640, 44, "$INFO[ListItem.Label]", "font32"),
+        textbox(8, 476, 640, 183, item("plot")),
     ], focused)
 
 
@@ -177,7 +178,7 @@ def sidebar_item(focused):
             + icon("FF000000", here) + icon("FFFFFFFF", away) + logo
             + '<control type="group"><visible>Control.HasFocus(10)</visible>'
             + image(100, 14, 280, 60, '<texture border="8" colordiffuse="F0303030">rounded.png</texture>')
-            + label(120, 14, 250, 60, "$INFO[ListItem.Label]", "font27", extra="<aligny>center</aligny>") + "</control>")
+            + label(120, 14, 250, 60, "$INFO[ListItem.Label]", "font27", extra="<aligny>center</aligny><selectedcolor>FFFFFFFF</selectedcolor>") + "</control>")
 
 
 def view(name, body):
@@ -188,23 +189,25 @@ def page():
     """Hero or details on top, then the rows, scrolling together."""
     first = 2000
     dots = "".join(
-        image(1700 - 36 * (DOTS - i), 640, 16, 16, "dot.png",
+        image(X + 300 + 24 * i, 635, 12, 12, "dot.png",
               "<colordiffuse>%s</colordiffuse><visible>Integer.IsGreater(Window.Property(hero.count),%d) + %sString.IsEqual(Window.Property(hero.index),%d)</visible>"
               % (color, i, no, i))
-        for i in range(DOTS) for color, no in (("FFFFFFFF", ""), ("FF606060", "!")))
+        for i in range(DOTS) for color, no in (("FFFFFFFF", ""), ("66FFFFFF", "!")))
     is_home = "String.IsEqual(Window.Property(view),home) + !String.IsEmpty(Window.Property(hero.count))"
     is_detail = "String.IsEqual(Window.Property(view),detail)"
     hero = ('<control type="group" id="200"><width>1920</width><height>800</height><visible>%s</visible>' % is_home
-            + label(X, 150, 1100, 90, prop("hero.title"), "font60")
-            + label(X, 262, 1100, 40, prop("hero.meta"), "font27", "B3FFFFFF")
-            + textbox(X, 350, 780, 190, prop("hero.plot"))
+            # Many providers give no plot here: the title moves down, next to the button.
+            + '<control type="group"><animation effect="slide" end="0,210" condition="String.IsEmpty(Window.Property(hero.plot))">Conditional</animation>'
+            + label(X, 150, 1600, 90, prop("hero.title"), "font60")
+            + label(X, 262, 1100, 40, prop("hero.meta"), "font27", "B3FFFFFF") + "</control>"
+            + textbox(X, 350, 780, 218, prop("hero.plot"))
             + button(201, X, 604, 270, tr("Watch now"), nav(down=first)) + dots + "</control>")
     detail = ('<control type="group" id="300"><width>1920</width><height>800</height><visible>%s</visible>' % is_detail
               + image(X, 90, 400, 600, '<texture background="true">%s</texture>' % prop("detail.poster"), "<aspectratio>scale</aspectratio>")
               + label(630, 90, 1220, 90, prop("detail.title"), "font60", extra="<scroll>true</scroll>")
               + label(630, 196, 1220, 40, prop("detail.meta"), "font27", "FFFFFFFF")
               + label(630, 238, 1220, 40, prop("detail.genres"), "font27", "B3FFFFFF")
-              + textbox(630, 310, 1100, 230, prop("detail.plot"))
+              + textbox(630, 310, 1100, 253, prop("detail.plot"))
               + button(301, 630, 604, 400, prop("detail.watch"), nav(right=302, down=first) + "<visible>!String.IsEmpty(Window.Property(detail.watch))</visible>")
               + button(302, 1050, 604, 420, prop("detail.favorite"), nav(left=301, right=303, down=first) + "<visible>!String.IsEmpty(Window.Property(detail.watch))</visible>")
               + button(303, 1490, 604, 220, tr("Trailer"), nav(left=302, down=first) + "<visible>!String.IsEmpty(Window.Property(detail.trailer))</visible>")
@@ -230,7 +233,7 @@ def page():
 
 THEME = {  # The default colors, which themes.py replaces. In Kodi's home window, as colors are not looked up in this one while a dialog is open.
     "<colordiffuse>FF181818": "background", "<colordiffuse>B8181818": "shade", "<colordiffuse>" + ACCENT: "accent",
-    "<textcolor>FFFFFFFF": "text", "<textcolor>B3FFFFFF": "secondary",
+    "<textcolor>FFFFFFFF": "text", "<selectedcolor>FFFFFFFF": "text", "<textcolor>B3FFFFFF": "secondary",
 }
 
 
@@ -275,8 +278,9 @@ def window():
         '<control type="group"><visible>String.IsEqual(Window.Property(view),home) | String.IsEqual(Window.Property(view),detail) | String.IsEqual(Window.Property(view),season)</visible>'
         + image(0, 0, 1920, 1080, '<texture background="true">%s</texture>' % prop("background"), "<aspectratio>scale</aspectratio><fadetime>400</fadetime>")
         + image(0, 0, 1920, 1080, "gradient.png", "<colordiffuse>FF181818</colordiffuse>")
-        # Details cover the whole width, so the picture has to be darker than behind the hero.
-        + image(0, 0, 1920, 1080, "white.png", "<colordiffuse>B8181818</colordiffuse><visible>!String.IsEqual(Window.Property(view),home)</visible>")
+        # Details cover the whole width, and so do the rows when they scroll up: the picture has to be darker than behind the hero.
+        + image(0, 0, 1920, 1080, "white.png", "<colordiffuse>B8181818</colordiffuse><visible>!String.IsEqual(Window.Property(view),home) | Container(100).HasPrevious</visible>"
+                '<animation effect="fade" time="300">VisibleChange</animation>')
         + "</control>",
         page(),
         view("grid", heading + container("panel", 400, X - 8, 130, 1730, 950, 286, 530, poster_card, nav(), "<orientation>vertical</orientation>")),
