@@ -31,6 +31,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Intros of TV series skipped with a button or always, where [TheIntroDB](https://theintrodb.org) knows them
 - Profiles, each with its own provider, history and favorites, and a PIN if you like
 - Audio tracks and subtitles chosen from Kodi's normal player menus, and remembered for each show
+- Three skins: Classic, Cinema with wide pictures, and Light for devices with little memory
 - Color themes, and a backup of everything in one file
 - DNS over HTTPS, and a way to change a provider's address when its site moves
 
@@ -174,6 +175,7 @@ Open Settings, the last entry of the sidebar.
 | Play the next episode automatically, Seconds before the end to switch | Whether the next episode starts by itself, and how early |
 | Skip intro | Never, with a button, or always. "Never" also turns off the box at the credits |
 | Show Recently watched in the home page | That row, without what is already under Continue watching |
+| Skin | Classic, Cinema (the selected title fills the top of the page, with wide pictures below) or Light (no backgrounds and no animations). One per profile |
 | Color theme | The ten color themes of StreamFlix, one per profile |
 | Clear Recently watched history | Empties that row for the current profile and provider |
 | DNS over HTTPS (DoH) | Which server finds the providers' addresses. Cloudflare by default |

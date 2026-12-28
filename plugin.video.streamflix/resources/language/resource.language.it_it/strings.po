@@ -502,3 +502,23 @@ msgstr "Attivo"
 msgctxt "#32126"
 msgid "Off"
 msgstr "Disattivato"
+
+msgctxt "#32127"
+msgid "Skin"
+msgstr "Skin"
+
+msgctxt "#32128"
+msgid "Classic"
+msgstr "Classica"
+
+msgctxt "#32129"
+msgid "Cinema"
+msgstr "Cinema"
+
+msgctxt "#32130"
+msgid "Light, for devices with little memory"
+msgstr "Leggera, per dispositivi con poca memoria"
+
+msgctxt "#32131"
+msgid "Featured"
+msgstr "In evidenza"

@@ -21,6 +21,8 @@ assert len(texts) == len(english), "the same text twice"
 code = "".join(path.read_text() for path in [*ADDON.glob("*.py"), ROOT / "tools/make_skin.py"])
 used = set(re.findall(r'\btr\("([^"]+)"\)', code))
 assert used <= texts, "missing from strings.po: %s" % (used - texts)
+used |= set(re.findall(r'\("\w*", "([^"]+)"\)', re.search(r"^SKINS = .*", code, re.M)[0]))
+assert used <= texts, "missing from strings.po: %s" % (used - texts)
 labels = {english[id][0] for id in re.findall(r'label="(\d+)"', (ADDON / "resources/settings.xml").read_text())}
 assert texts == used | labels, "no longer used: %s" % (texts - used - labels)
 

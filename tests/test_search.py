@@ -41,7 +41,7 @@ window = app.App()
 window.lock, window.closed = threading.RLock(), threading.Event()
 window.store = Store(profile + "/test.db")
 window.profiles = Profiles(profile)
-window.provider, window.locked = "A", False
+window.provider, window.locked, window.skin, window.described = "A", False, "", None
 window.providers = [dict(name=n, language=l, iptv=i, logo="") for n, l, i in (
     ("A", "it", False), ("B", "it", False), ("C", "it", False), ("D", "it", False), ("TV", "it", True), ("E", "en", False))]
 window.pages, window.cards, properties = [], {}, defaultdict(str)
@@ -138,6 +138,28 @@ assert len(asked) == 2, "asked only once"
 assert [c.show["id"] for c in window.cards[app.FIRST_ROW]] == ["0"]
 assert [c.show["id"] for c in window.cards[app.FIRST_ROW + 1]] == ["1"], "what is still to finish is not repeated"
 
+window.skin, window.push = "light", lambda page, reset: pushed.append(page)
+pushed = []
+window.on_home([{"name": "", "items": films}, {"name": "Row", "items": films[1:]}])
+assert pushed[0]["hero"] == [] and [(t, len(cards)) for t, cards in pushed[0]["rows"]] == [("Featured", 1), ("Row", 2)]
+del window.push
+
+# Cinema describes the selected title, and its picture only once the cursor rests.
+window.skin, window.closed, window.player = "cinema", MagicMock(), MagicMock()
+window.player.isPlaying.return_value = False
+window.pages[0]["hero"] = []  # As on_home() leaves it.
+window.draw_home()
+assert properties["hero.title"] == ""
+window.getFocusId = lambda: app.FIRST_ROW
+controls[app.FIRST_ROW].getSelectedPosition.return_value = 0
+seen = []
+window.describe = lambda show, picture=True: seen.append((show["id"], picture))
+window.closed.wait.side_effect = [False, False, False, True]
+window.follow_focus()
+assert seen == [("0", False), ("0", True)]
+del window.describe
+window.skin, window.closed, window.getFocusId = "", threading.Event(), lambda: app.SIDEBAR
+
 # A profile with a PIN shows nothing before it.
 window.fill_sidebar = window.draw = lambda: None
 window.remember_focus = lambda: None
@@ -174,10 +196,15 @@ window.locked, addon = False, app.xbmcaddon.Addon.return_value
 values = {"autoplay": True, "recently_watched": True, "skip_intro": 1, "autoplay_buffer": 7}
 addon.getSettingBool.side_effect = addon.getSettingInt.side_effect = values.get
 addon.setSettingBool.side_effect = addon.setSettingInt.side_effect = values.__setitem__
-menus, picks = [], [0, 1, 6, 2, 2, -1]
+menus, picks = [], [0, 1, 6, 2, 2, 4, 1]
 select.side_effect = lambda heading, options, current=-1, position=None: menus.append((heading, options, current, position)) or picks.pop(0)
 window.restore = lambda: None
+closed = []
+window.close = lambda: closed.append(True)
 window.settings()
+assert closed and window.changing_skin and app.skin_of(window.store) == "cinema", "another skin is another window"
+window.store.set_pref("skin", "gone")
+assert app.skin_of(window.store) == ""
 assert values == {"autoplay": False, "recently_watched": True, "skip_intro": 2, "autoplay_buffer": 20}
 assert menus[1][1][0] == ("Play the next episode automatically", "Off") and menus[1][3] == 0
 assert menus[2][1:3] == (["1", "3", "5", "7", "10", "15", "20", "30"], 3)

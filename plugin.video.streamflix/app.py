@@ -24,6 +24,7 @@ from store import Store, episode, movie
 
 SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON, TO_CONTENT = 10, 201, 301, 302, 303, 99
 GRID, EPISODES, PROVIDERS, PROFILES, FIRST_ROW, ROWS = 400, 500, 600, 700, 2000, 24
+SKINS = [("", "Classic"), ("cinema", "Cinema"), ("light", "Light, for devices with little memory")]  # One XML file each.
 RUNNING = "streamflix.running"
 HERO_SECONDS = 8
 SKIP_INTRO = ("Never", "Show a button", "Always")  # In the order of settings.xml.
@@ -102,22 +103,27 @@ def person_card(person):
 
 
 class App(xbmcgui.WindowXML):
-    def start(self):
+    def start(self, skin="", unlocked=False):
+        """Returns True if the window has to open again, in another skin."""
+        self.skin, self.changing_skin = skin, False
         self.lock = threading.RLock()
         self.closed = threading.Event()
         self.profiles = Profiles(backend.PROFILE, tr("Default"))
         self.open_profile()
+        self.locked = self.locked and not unlocked
         self.providers = []
         self.player = xbmc.Player()
         self.pages = []  # The back stack. Each page is a dict with at least "view".
         self.cards = {}  # Cards shown by each list, by control id.
         self.hero = 0
+        self.described = None  # The card described on top of the page, in Cinema.
         self.learned = {}  # What lists leave out, by (provider, type, id).
         self.token = None
         self.moving = None  # (list id, show) while a favorite is being moved.
         self.ready = False
         self.doModal()
         self.closed.set()
+        return self.changing_skin
 
     def open_profile(self):
         self.store = Store(self.profiles.database())
@@ -138,7 +144,7 @@ class App(xbmcgui.WindowXML):
                 return
             self.ready = True
             self.fill_sidebar()
-            threading.Thread(target=self.rotate_hero, daemon=True).start()
+            threading.Thread(target=self.follow_focus if self.skin == "cinema" else self.rotate_hero, daemon=True).start()
             self.load(lambda: backend.api("providers"), self.on_providers)
 
     def onFocus(self, id):
@@ -352,6 +358,9 @@ class App(xbmcgui.WindowXML):
     def enter(self):
         """Goes to the home page, or to the provider choice when there is none yet."""
         self.locked = self.locked and not self.unlock(self.profiles.current)
+        if skin_of(self.store) != self.skin and not self.locked:
+            self.changing_skin = True
+            return self.close()
         self.fill_sidebar()
         if any(p["name"] == self.provider for p in self.providers):
             self.open_section("home")
@@ -455,6 +464,9 @@ class App(xbmcgui.WindowXML):
     def on_home(self, categories):
         hero = next((c["items"] for c in categories if not c["name"]), [])[:10]
         rows = [(c["name"], [Card.of(s) for s in c["items"]]) for c in categories if c["name"]]
+        if self.skin:  # Only Classic has room for them on top.
+            listed = {self.key(card.show) for _, cards in rows for card in cards}
+            rows, hero = [(tr("Featured"), [Card.of(s) for s in hero if self.key(s) not in listed])] + rows, []
         self.push({"view": "home", "section": "home", "hero": hero, "rows": rows}, reset=True)
 
     def open(self, card):
@@ -535,6 +547,10 @@ class App(xbmcgui.WindowXML):
 
     def draw_home(self):
         page = self.page
+        if self.skin == "cinema":
+            self.described = None
+            for name in ("title", "logo", "meta", "plot"):
+                self.setProperty("hero." + name, "")
         if page.get("favorites"):
             return self.draw_favorites()
         if "results" in page:
@@ -618,14 +634,18 @@ class App(xbmcgui.WindowXML):
     def shown(self):
         """The show described on top of the home page."""
         page = self.page
+        if self.skin == "cinema":
+            return self.described and self.described.show
         return page["hero"][self.hero] if page["view"] == "home" and page["hero"] else None
 
-    def describe(self, show):
+    def describe(self, show, picture=True):
         show = dict(self.learned.get(self.key(show), {}), **{k: v for k, v in show.items() if v})
         self.setProperty("hero.title", show["title"])
+        self.setProperty("hero.logo", backend.image(show.get("logo")))
         self.setProperty("hero.meta", meta(show))
         self.setProperty("hero.plot", show.get("overview") or "")
-        self.setProperty("background", backend.image(show.get("banner") or show.get("poster")))
+        if picture:
+            self.setProperty("background", backend.image(show.get("banner") or show.get("poster")))
 
     def key(self, show):
         return self.provider, show["type"], show["id"]
@@ -650,6 +670,20 @@ class App(xbmcgui.WindowXML):
 
         threading.Thread(target=run, daemon=True).start()
 
+    def follow_focus(self):
+        """Cinema: describes the selected title. Its picture waits until the cursor rests, to spare slow devices."""
+        resting = True
+        while not self.closed.wait(0.25):
+            with self.lock:
+                card = self.selected(self.getFocusId()) if self.page["view"] == "home" and not self.player.isPlaying() else None
+                if card and card is not self.described:
+                    self.described, resting = card, False
+                    self.describe(card.show, picture=False)
+                elif card and not resting:
+                    resting = True
+                    self.describe(card.show)
+                    self.learn(card.show)
+
     def rotate_hero(self):
         while not self.closed.wait(HERO_SECONDS):
             with self.lock:
@@ -662,6 +696,7 @@ class App(xbmcgui.WindowXML):
         self.setProperty("background", "")
         self.setProperty("detail.poster", backend.image(person.get("image") or show.get("poster")))
         self.setProperty("detail.title", show["title"])
+        self.setProperty("detail.logo", "")
         self.setProperty("detail.meta", "     ".join(p for p in (person.get("birthday"), person.get("placeOfBirth")) if p))
         self.setProperty("detail.plot", person.get("biography") or "")
         for name in ("genres", "watch", "progress", "trailer"):
@@ -679,6 +714,7 @@ class App(xbmcgui.WindowXML):
         self.setProperty("background", backend.image(show.get("banner") or show.get("poster")))
         self.setProperty("detail.poster", backend.image(show.get("poster") or show.get("banner")))
         self.setProperty("detail.title", show["title"])
+        self.setProperty("detail.logo", backend.image(show.get("logo")))
         self.setProperty("detail.meta", meta(show))
         self.setProperty("detail.genres", ", ".join(g["name"] for g in show.get("genres") or []))
         self.setProperty("detail.plot", show.get("overview") or "")
@@ -822,6 +858,8 @@ class App(xbmcgui.WindowXML):
             show = card.show
             item = xbmcgui.ListItem(card.label, card.label2, offscreen=True)
             item.setArt({"poster": backend.image(card.poster)})
+            if self.skin == "cinema" and card.season is None:
+                item.setArt({"banner": backend.thumbnail(show.get("banner"))})
             item.setProperty("plot", card.plot)
             if card.video:
                 key = (show["type"], show["id"])
@@ -906,6 +944,7 @@ class App(xbmcgui.WindowXML):
                 (tr("Seconds before the end to switch"), str(addon.getSettingInt("autoplay_buffer")), self.choose_buffer),
                 (tr("Skip intro"), tr(SKIP_INTRO[addon.getSettingInt("skip_intro")]), self.choose_skip_intro),
                 (tr("Show Recently watched in the home page"), *switch("recently_watched")),
+                (tr("Skin"), tr(dict(SKINS)[self.skin]), self.choose_skin),
                 (tr("Color theme"), theme if theme in list(themes.THEMES)[1:] else tr("Default"), self.choose_theme),
             ]
             choices = playback_choices + [
@@ -923,6 +962,8 @@ class App(xbmcgui.WindowXML):
                 choices[position][2]()
             if position >= len(playback_choices):
                 return
+            if skin_of(self.store) != self.skin:
+                return self.enter()
         self.restore()
 
     def choose_buffer(self):
@@ -938,6 +979,12 @@ class App(xbmcgui.WindowXML):
         picked = select(tr("Skip intro"), [tr(text) for text in SKIP_INTRO], current=addon.getSettingInt("skip_intro"))
         if picked >= 0:
             addon.setSettingInt("skip_intro", picked)
+
+    def choose_skin(self):
+        names = [name for name, _ in SKINS]
+        picked = select(tr("Skin"), [tr(text) for _, text in SKINS], current=names.index(self.skin))
+        if picked >= 0:
+            self.store.set_pref("skin", names[picked])
 
     def choose_theme(self):
         names = list(themes.THEMES)
@@ -1131,13 +1178,22 @@ class App(xbmcgui.WindowXML):
         self.load(lambda: backend.resolve(self.provider, show, video), start)
 
 
+def skin_of(store):
+    skin = store.pref("skin") or ""
+    return skin if skin in dict(SKINS) else ""
+
+
 def main():
     home = xbmcgui.Window(10000)
     if home.getProperty(RUNNING):
         return
     home.setProperty(RUNNING, "1")
     try:
-        App("streamflix.xml", backend.PATH, "Default", "1080i").start()
+        again, unlocked = True, False
+        while again:
+            skin = skin_of(Store(Profiles(backend.PROFILE).database()))
+            window = App("streamflix%s.xml" % (skin and "-" + skin), backend.PATH, "Default", "1080i")
+            again, unlocked = window.start(skin, unlocked), True
     finally:
         home.clearProperty(RUNNING)
 

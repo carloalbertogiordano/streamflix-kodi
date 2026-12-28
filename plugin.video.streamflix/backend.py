@@ -159,6 +159,11 @@ def image(url):
     return BASE + "/image?" + urlencode({"url": url}) if url else ""
 
 
+def thumbnail(url):
+    """Reduced by Kodi: a wide picture takes 8 MB of memory at full size."""
+    return "image://%s/transform?size=thumb" % quote(image(url), safe="") if url else ""
+
+
 def youtube_id(url):
     found = re.search(r"(?:youtu\.be/|[?&]v=|/embed/)([\w-]{11})", url or "")
     return found.group(1) if found else None

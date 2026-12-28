@@ -55,6 +55,11 @@ def textures():
             # StreamFlix fades from the left; the bottom fade keeps the row titles readable.
             fade.putpixel((x, y), (255, 255, 255, int(255 * min(1, max(1 - (x / 170) ** 2, 0.15, (y - 80) / 64)))))
     fade.save(media / "gradient.png")
+    fade = Image.new("RGBA", (224, 126))  # Cinema's picture is on the top right, and fades on the left and at the bottom.
+    for x in range(224):
+        for y in range(126):
+            fade.putpixel((x, y), (255, 255, 255, int(255 * min(1, max(1 - (max(x - 35, 0) / 90) ** 2, (y - 60) / 62, 0)))))
+    fade.save(media / "gradient-cinema.png")
 
 
 def tr(text):
@@ -138,6 +143,18 @@ def poster_card(focused):
     ], focused)
 
 
+def wide_card(focused):
+    """Cinema's: the wide picture, or the whole poster when there is none, as for people and seasons."""
+    xml = card(340, 320, 180, [
+        label(8, 192, 320, 36, "$INFO[ListItem.Label]", "font27", extra="<scroll>true</scroll>" if focused else ""),
+        label(8, 224, 320, 36, "$INFO[ListItem.Label2]", "font27", "B3FFFFFF"),
+    ], focused, "keep")
+    xml = re.sub(r'<control type="label"><left>20</left>.*?</control>', "", xml)  # The name is below, and a poster would not cover it.
+    poster = xml.index('<control type="image"><left>20</left><top>20</top>')  # The badges stay above the pictures.
+    return xml[:poster] + image(8, 8, 320, 180, '<texture background="true">$INFO[ListItem.Art(banner)]</texture>',
+                                "<aspectratio>scale</aspectratio><fadetime>200</fadetime>") + xml[poster:]
+
+
 def episode_card(focused):
     return card(660, 640, 360, [
         label(8, 384, 640, 36, "$INFO[ListItem.Label2]", "font27", "B3FFFFFF"),
@@ -213,22 +230,57 @@ def page():
               + button(303, 1490, 604, 220, tr("Trailer"), nav(left=302, down=first) + "<visible>!String.IsEmpty(Window.Property(detail.trailer))</visible>")
               + image(630, 690, 400, 8, prop("detail.progress"), "<visible>!String.IsEmpty(Window.Property(detail.progress))</visible>")
               + "</control>")
-    rows = ""
+    return ('<control type="grouplist" id="100"><left>0</left><top>0</top><width>1920</width><height>1080</height>'
+            '<orientation>vertical</orientation><itemgap>0</itemgap><scrolltime tween="cubic" easing="out">300</scrolltime>'
+            '<visible>String.IsEqual(Window.Property(view),home) | %s</visible>%s</control>' % (is_detail, hero + detail
+            + '<control type="group"><width>1920</width><height>70</height><visible>String.IsEqual(Window.Property(view),home) + String.IsEmpty(Window.Property(hero.count))</visible></control>'
+            + rows(590, 60, 286, 530, poster_card, is_detail, is_home)))
+
+
+def rows(height, top, item_w, item_h, draw, is_detail, is_home):
+    first = 2000
+    xml = ""
     for i in range(ROWS):
         id = first + i
         visible = "<visible>!String.IsEmpty(Window.Property(row.%d))</visible>" % i
         up = id - 1 if i else 201
         extra_up = "" if i else "<onup condition=\"%s\">301</onup><onup condition=\"%s\">201</onup>" % (is_detail, is_home)
-        rows += ('<control type="group" id="%d"><width>1920</width><height>590</height>%s' % (3000 + i, visible)
-                 + label(X, 0, 1700, 48, prop("row.%d" % i), "font40_title")
-                 + container("list", id, X - 8, 60, 1770, 530, 286, 530, poster_card,
-                             nav(up=up if i else None, down=id + 1) + extra_up, "<orientation>horizontal</orientation>" + visible)
-                 + "</control>")
-    return ('<control type="grouplist" id="100"><left>0</left><top>0</top><width>1920</width><height>1080</height>'
-            '<orientation>vertical</orientation><itemgap>0</itemgap><scrolltime tween="cubic" easing="out">300</scrolltime>'
-            '<visible>String.IsEqual(Window.Property(view),home) | %s</visible>%s</control>' % (is_detail, hero + detail
-            + '<control type="group"><width>1920</width><height>70</height><visible>String.IsEqual(Window.Property(view),home) + String.IsEmpty(Window.Property(hero.count))</visible></control>'
-            + rows))
+        xml += ('<control type="group" id="%d"><width>1920</width><height>%d</height>%s' % (3000 + i, height, visible)
+                + label(X, 0, 1700, 48, prop("row.%d" % i), "font40_title")
+                + container("list", id, X - 8, top, 1770, item_h, item_w, item_h, draw,
+                            nav(up=id - 1 if i else None, down=id + 1) + extra_up, "<orientation>horizontal</orientation>" + visible)
+                + "</control>")
+    return xml
+
+
+def cinema_page():
+    """What is selected, or the open title, stays on top while the rows scroll below."""
+    is_home = "String.IsEqual(Window.Property(view),home)"
+    is_detail = "String.IsEqual(Window.Property(view),detail)"
+    top = ""
+    for name, visible in (("hero", is_home), ("detail", is_detail)):
+        logo = prop(name + ".logo")
+        top += ('<control type="group"><visible>%s</visible>' % visible
+                + image(X, 50, 620, 150, '<texture background="true">%s</texture>' % logo,
+                        '<aspectratio align="left" aligny="bottom">keep</aspectratio>')
+                + label(X, 110, 1100, 90, prop(name + ".title"), "font60",
+                        extra="<scroll>true</scroll><visible>String.IsEmpty(Window.Property(%s.logo))</visible>" % name)
+                + label(X, 216, 1100, 40, prop(name + ".meta"), "font27", "B3FFFFFF")
+                + textbox(X, 266, 900, 148, prop(name + ".plot")) + "</control>")
+    # People have no wide picture.
+    top += image(1500, 50, 270, 364, '<texture background="true">%s</texture>' % prop("detail.poster"),
+                 "<aspectratio>keep</aspectratio><visible>%s + String.IsEmpty(Window.Property(background))</visible>" % is_detail)
+    watch = "<visible>!String.IsEmpty(Window.Property(detail.watch))</visible>"
+    buttons = ('<control type="group" id="300"><width>1920</width><height>104</height><visible>%s + !String.IsEmpty(Window.Property(detail.watch))</visible>' % is_detail
+               + button(301, X, 4, 400, prop("detail.watch"), nav(right=302, down=2000) + watch)
+               + button(302, X + 420, 4, 420, prop("detail.favorite"), nav(left=301, right=303, down=2000) + watch)
+               + button(303, X + 860, 4, 220, tr("Trailer"), nav(left=302, down=2000) + "<visible>!String.IsEmpty(Window.Property(detail.trailer))</visible>")
+               + image(X, 88, 400, 8, prop("detail.progress"), "<visible>!String.IsEmpty(Window.Property(detail.progress))</visible>")
+               + "</control>")
+    return top + ('<control type="grouplist" id="100"><left>0</left><top>440</top><width>1920</width><height>640</height>'
+                  '<orientation>vertical</orientation><itemgap>0</itemgap><scrolltime tween="cubic" easing="out">300</scrolltime>'
+                  '<visible>%s | %s</visible>%s</control>'
+                  % (is_home, is_detail, buttons + rows(320, 58, 340, 262, wide_card, is_detail, "false")))
 
 
 THEME = {  # The default colors, which themes.py replaces. In Kodi's home window, as colors are not looked up in this one while a dialog is open.
@@ -239,7 +291,7 @@ THEME = {  # The default colors, which themes.py replaces. In Kodi's home window
 
 def themed(xml):
     for default, name in THEME.items():
-        assert default in xml, default
+        assert default in xml or name == "shade", default  # The light skin has no picture to shade.
         xml = xml.replace(default, default[:-8] + "$INFO[Window(home).Property(streamflix.theme.%s)]" % name)
     return xml
 
@@ -292,18 +344,34 @@ def menu():
     ]))])
 
 
-def window():
+def background(skin):
+    """The picture of what is selected. The light skin has none."""
+    if skin == "light":
+        return ""
+    place, fade = ((576, 0, 1344, 756), "gradient-cinema.png") if skin == "cinema" else ((0, 0, 1920, 1080), "gradient.png")
+    shade = "String.IsEqual(Window.Property(view),season)" if skin == "cinema" else "!String.IsEqual(Window.Property(view),home) | Container(100).HasPrevious"
+    return ('<control type="group"><visible>String.IsEqual(Window.Property(view),home) | String.IsEqual(Window.Property(view),detail) | String.IsEqual(Window.Property(view),season)</visible>'
+        + image(*place, '<texture background="true">%s</texture>' % prop("background"), "<aspectratio>scale</aspectratio><fadetime>400</fadetime>")
+        + image(*place, fade, "<colordiffuse>FF181818</colordiffuse>")
+        # Details cover the whole width, and so do the rows when they scroll up: the picture has to be darker than behind the hero.
+        + image(0, 0, 1920, 1080, "white.png", "<colordiffuse>B8181818</colordiffuse><visible>%s</visible>" % shade
+                + '<animation effect="fade" time="300">VisibleChange</animation>')
+        + "</control>")
+
+
+def still(xml):
+    """Without movement, for slow devices."""
+    xml = re.sub(r"<animation .*?</animation>", "", xml)
+    xml = re.sub(r"<fadetime>\d+</fadetime>", "<fadetime>0</fadetime>", xml)
+    return re.sub(r"<scrolltime[^>]*>\d+</scrolltime>", "<scrolltime>0</scrolltime>", xml)
+
+
+def window(skin=""):
     heading = label(X, 50, 1700, 60, prop("title"), "font45_title")
     body = [
         image(0, 0, 1920, 1080, "white.png", "<colordiffuse>FF181818</colordiffuse>"),
-        '<control type="group"><visible>String.IsEqual(Window.Property(view),home) | String.IsEqual(Window.Property(view),detail) | String.IsEqual(Window.Property(view),season)</visible>'
-        + image(0, 0, 1920, 1080, '<texture background="true">%s</texture>' % prop("background"), "<aspectratio>scale</aspectratio><fadetime>400</fadetime>")
-        + image(0, 0, 1920, 1080, "gradient.png", "<colordiffuse>FF181818</colordiffuse>")
-        # Details cover the whole width, and so do the rows when they scroll up: the picture has to be darker than behind the hero.
-        + image(0, 0, 1920, 1080, "white.png", "<colordiffuse>B8181818</colordiffuse><visible>!String.IsEqual(Window.Property(view),home) | Container(100).HasPrevious</visible>"
-                '<animation effect="fade" time="300">VisibleChange</animation>')
-        + "</control>",
-        page(),
+        background(skin),
+        cinema_page() if skin == "cinema" else page(),
         view("grid", heading + container("panel", 400, X - 8, 130, 1730, 950, 286, 530, poster_card, nav(), "<orientation>vertical</orientation>")),
         view("providers", heading + container("panel", 600, X - 8, 130, 1730, 950, 286, 300, provider_card, nav(), "<orientation>vertical</orientation>")),
         view("profiles", heading + container("panel", 700, X - 8, 130, 1730, 950, 286, 340, profile_card, nav(), "<orientation>vertical</orientation>")),
@@ -319,11 +387,13 @@ def window():
                         '<animation effect="fade" start="20" end="100" time="450" delay="%d" pulse="true" condition="true">Conditional</animation>' % (150 * i))
                   for i in range(3)) + "</control>",
     ]
-    save("streamflix.xml", [themed("\n".join(body))])
+    xml = "\n".join(body)
+    save("streamflix%s.xml" % (skin and "-" + skin), [still(themed(xml)) if skin == "light" else themed(xml)])
 
 
 textures()
 next_episode()
 skip_intro()
 menu()
-window()
+for skin in ("", "cinema", "light"):  # SKINS in app.py.
+    window(skin)
