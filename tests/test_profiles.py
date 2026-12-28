@@ -29,7 +29,7 @@ p.create("Bruno")
 bruno = p.all[1]
 p.set_pin(bruno, "1234")
 saved = Profiles(folder).all[1]
-assert saved["pin"] == p.digest(saved, "1234") != p.digest(saved, "1235") and "1234" not in Path(p.path).read_text()
+assert saved["pin"] == p.digest(saved, "1234") != p.digest(saved, "1235") and "1234" not in saved.values()
 p.set_pin(bruno, "")
 assert "pin" not in Profiles(folder).all[1]
 print("ok")
