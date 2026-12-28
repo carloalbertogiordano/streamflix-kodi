@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 sys.dont_write_bytecode = True
 for name in ("xbmc", "xbmcaddon", "xbmcgui", "xbmcvfs"):
     sys.modules[name] = MagicMock()
-sys.modules["xbmcgui"].WindowXML = object
+sys.modules["xbmcgui"].WindowXML = sys.modules["xbmcgui"].WindowXMLDialog = object
 profile = tempfile.mkdtemp()
 sys.modules["xbmcaddon"].Addon.return_value.getAddonInfo.side_effect = lambda name: name
 sys.modules["xbmcvfs"].translatePath.side_effect = lambda name: profile if name == "profile" else str(
@@ -54,7 +54,7 @@ controls[app.SIDEBAR].size.return_value = 0
 window.getControl = controls.__getitem__
 informed = []
 window.inform = informed.append
-select = app.xbmcgui.Dialog.return_value.select
+select = app.select = MagicMock()
 
 select.return_value = 1
 assert window.search_everywhere() == ["A", "B", "C", "D"], "same language, and no live TV"
@@ -116,7 +116,7 @@ window.search_all = lambda query, providers: searched.append((query, providers))
 searched = []
 window.provider = "A"
 window.selected = lambda id: app.Card.of({"type": "movie", "id": "9", "title": "Film (2020) [HD]"})
-app.xbmcgui.Dialog.return_value.contextmenu.side_effect = lambda labels: labels.index("Search in the other providers")
+select.side_effect = lambda heading, labels: labels.index("Search in the other providers")
 window.options()
 assert searched == [("Film", ["B", "C", "D"])]
 
@@ -168,4 +168,17 @@ for section in ("home", "settings", "favorites", "provider"):
     window.open_section(section)
 assert set(shown) == {"profiles"} and window.locked
 assert enter("1234") == ["providers"] and not window.locked
+
+# The settings menu comes back after a change, with the cursor where it was, and closes with the rest.
+window.locked, addon = False, app.xbmcaddon.Addon.return_value
+values = {"autoplay": True, "recently_watched": True, "skip_intro": 1, "autoplay_buffer": 7}
+addon.getSettingBool.side_effect = addon.getSettingInt.side_effect = values.get
+addon.setSettingBool.side_effect = addon.setSettingInt.side_effect = values.__setitem__
+menus, picks = [], [0, 1, 6, 2, 2, -1]
+select.side_effect = lambda heading, options, current=-1, position=None: menus.append((heading, options, current, position)) or picks.pop(0)
+window.restore = lambda: None
+window.settings()
+assert values == {"autoplay": False, "recently_watched": True, "skip_intro": 2, "autoplay_buffer": 20}
+assert menus[1][1][0] == ("Play the next episode automatically", "Off") and menus[1][3] == 0
+assert menus[2][1:3] == (["1", "3", "5", "7", "10", "15", "20", "30"], 3)
 print("ok")

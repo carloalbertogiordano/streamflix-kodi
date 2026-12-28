@@ -17,6 +17,7 @@ import backup
 import playback
 import themes
 from backend import tr
+from menu import select
 from playback import episode_title
 from profiles import COLORS, NAME_LENGTH, Profiles
 from store import Store, episode, movie
@@ -25,6 +26,7 @@ SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON, TO_CONTENT 
 GRID, EPISODES, PROVIDERS, PROFILES, FIRST_ROW, ROWS = 400, 500, 600, 700, 2000, 24
 RUNNING = "streamflix.running"
 HERO_SECONDS = 8
+SKIP_INTRO = ("Never", "Show a button", "Always")  # In the order of settings.xml.
 LEARNED = ("overview", "logo", "banner", "released", "rating", "runtime")
 SEARCHES = 4  # Providers searched at the same time, to spare memory.
 
@@ -283,7 +285,7 @@ class App(xbmcgui.WindowXML):
     def choose_genre(self, genres):
         if not genres:
             return self.inform(tr("No genres in this provider"))
-        picked = xbmcgui.Dialog().select(tr("Genres"), [g["name"] for g in genres])
+        picked = select(tr("Genres"), [g["name"] for g in genres])
         if picked >= 0:
             self.open_grid("genres", genres[picked]["name"], "genre", id=genres[picked]["id"])
 
@@ -292,8 +294,8 @@ class App(xbmcgui.WindowXML):
         similar = self.similar(self.provider)
         if len(similar) < 2:
             return []
-        picked = xbmcgui.Dialog().select(tr("Search in"), [self.provider, tr("All %d providers in this language") % len(similar)],
-                                         preselect=1 if self.store.pref("search_all") else 0)
+        picked = select(tr("Search in"), [self.provider, tr("All %d providers in this language") % len(similar)],
+                        current=1 if self.store.pref("search_all") else 0)
         if picked < 0:
             return None
         self.store.set_pref("search_all", "1" if picked else "")
@@ -411,7 +413,7 @@ class App(xbmcgui.WindowXML):
         profile = self.profiles.all[position]
         labels = [tr("Switch to this profile"), tr("Rename"), tr("Change color"),
                   tr("Remove PIN") if "pin" in profile else tr("Lock with a PIN"), tr("Delete")]
-        picked = xbmcgui.Dialog().contextmenu(labels if len(self.profiles.all) > 1 else labels[:-1])
+        picked = select(profile["name"], labels if len(self.profiles.all) > 1 else labels[:-1])
         if picked > 0 and not self.unlock(profile):
             return
         if picked == 0:
@@ -421,8 +423,8 @@ class App(xbmcgui.WindowXML):
             if name:
                 profile["name"] = name[:NAME_LENGTH]
         elif picked == 2:
-            color = xbmcgui.Dialog().select(tr("Profile color"), ["[COLOR %s]██████[/COLOR]" % c for c in COLORS],
-                                            preselect=COLORS.index(profile["color"]))
+            color = select(tr("Profile color"), ["[COLOR %s]██████[/COLOR]" % c for c in COLORS],
+                           current=COLORS.index(profile["color"]))
             if color >= 0:
                 profile["color"] = COLORS[color]
         elif picked == 3:
@@ -600,8 +602,8 @@ class App(xbmcgui.WindowXML):
     def sort_favorites(self):
         labels = {"manual": tr("By hand"), "recent": tr("Recently added"), "title_asc": tr("Title A–Z"), "title_desc": tr("Title Z–A")}
         sorts = list(labels)
-        picked = xbmcgui.Dialog().select(tr("Sort favorites"), list(labels.values()),
-                                         preselect=sorts.index(self.store.pref("favorites_sort") or "manual"))
+        picked = select(tr("Sort favorites"), list(labels.values()),
+                        current=sorts.index(self.store.pref("favorites_sort") or "manual"))
         if picked >= 0:
             self.store.set_pref("favorites_sort", sorts[picked])
             self.restore()
@@ -893,31 +895,55 @@ class App(xbmcgui.WindowXML):
     # Settings
 
     def settings(self):
-        choices = [
-            (tr("Playback and content"), self.kodi_settings),
-            (tr("Color theme"), self.choose_theme),
-            (tr("Clear Recently watched history"), self.clear_recent),
-            ("DNS over HTTPS (DoH)", lambda: self.load(lambda: backend.api("settings/dns"), self.dns)),
-            (tr("Custom TMDb API key"), self.tmdb_key),
-            (tr("Save a backup"), self.save_backup),
-            (tr("Restore a backup"), self.restore_backup),
-        ]
-        if self.provider:
-            choices.append((tr("Address of %s") % self.provider, lambda: self.load(
-                lambda: backend.api("settings/provider-url", provider=self.provider), self.address)))
-        picked = xbmcgui.Dialog().select(tr("Settings"), [c[0] for c in choices])
-        if picked >= 0:
-            choices[picked][1]()
-
-    def kodi_settings(self):
-        backend.ADDON.openSettings()
+        position = 0
+        while position >= 0:
+            addon = xbmcaddon.Addon(backend.ID)
+            switch = lambda id: (tr("On") if addon.getSettingBool(id) else tr("Off"),
+                                 lambda: addon.setSettingBool(id, not addon.getSettingBool(id)))
+            theme = self.store.pref("theme")
+            playback_choices = [  # The menu stays open after these.
+                (tr("Play the next episode automatically"), *switch("autoplay")),
+                (tr("Seconds before the end to switch"), str(addon.getSettingInt("autoplay_buffer")), self.choose_buffer),
+                (tr("Skip intro"), tr(SKIP_INTRO[addon.getSettingInt("skip_intro")]), self.choose_skip_intro),
+                (tr("Show Recently watched in the home page"), *switch("recently_watched")),
+                (tr("Color theme"), theme if theme in list(themes.THEMES)[1:] else tr("Default"), self.choose_theme),
+            ]
+            choices = playback_choices + [
+                (tr("Clear Recently watched history"), "", self.clear_recent),
+                ("DNS over HTTPS (DoH)", "", lambda: self.load(lambda: backend.api("settings/dns"), self.dns)),
+                (tr("Custom TMDb API key"), "", self.tmdb_key),
+                (tr("Save a backup"), "", self.save_backup),
+                (tr("Restore a backup"), "", self.restore_backup),
+            ]
+            if self.provider:
+                choices.append((tr("Address of %s") % self.provider, "", lambda: self.load(
+                    lambda: backend.api("settings/provider-url", provider=self.provider), self.address)))
+            position = select(tr("Settings"), [c[:2] for c in choices], position=position)
+            if position >= 0:
+                choices[position][2]()
+            if position >= len(playback_choices):
+                return
         self.restore()
+
+    def choose_buffer(self):
+        addon = xbmcaddon.Addon(backend.ID)
+        current = addon.getSettingInt("autoplay_buffer")
+        seconds = sorted({1, 3, 5, 10, 15, 20, 30, current})
+        picked = select(tr("Seconds before the end to switch"), [str(s) for s in seconds], current=seconds.index(current))
+        if picked >= 0:
+            addon.setSettingInt("autoplay_buffer", seconds[picked])
+
+    def choose_skip_intro(self):
+        addon = xbmcaddon.Addon(backend.ID)
+        picked = select(tr("Skip intro"), [tr(text) for text in SKIP_INTRO], current=addon.getSettingInt("skip_intro"))
+        if picked >= 0:
+            addon.setSettingInt("skip_intro", picked)
 
     def choose_theme(self):
         names = list(themes.THEMES)
         current = self.store.pref("theme")
-        picked = xbmcgui.Dialog().select(tr("Color theme"), [tr("Default")] + names[1:],
-                                         preselect=names.index(current) if current in names else 0)
+        picked = select(tr("Color theme"), [tr("Default")] + names[1:],
+                        current=names.index(current) if current in names else 0)
         if picked >= 0:
             self.store.set_pref("theme", names[picked])
             self.draw_theme()
@@ -992,7 +1018,7 @@ class App(xbmcgui.WindowXML):
     def dns(self, state):
         urls = [url for _, url in DNS]
         current = urls.index(state["url"]) if state["url"] in urls else -1
-        picked = xbmcgui.Dialog().select("DNS over HTTPS (DoH)", [name for name, _ in DNS], preselect=current)
+        picked = select("DNS over HTTPS (DoH)", [name for name, _ in DNS], current=current)
         if picked >= 0 and picked != current:
             self.load(lambda: backend.set_dns(self.provider, urls[picked]), lambda _: self.inform("DNS: " + DNS[picked][0]))
 
@@ -1001,7 +1027,7 @@ class App(xbmcgui.WindowXML):
         if not info["editable"]:
             return self.inform(tr("The address of %s cannot be changed") % provider)
         choices = [tr("Change address")] + ([tr("Restore address")] if info["customHost"] else [])
-        picked = xbmcgui.Dialog().select(tr("Address: %s") % info["effectiveHost"], choices)
+        picked = select(tr("Address: %s") % info["effectiveHost"], choices)
         url = xbmcgui.Dialog().input(tr("Address of %s") % provider, info["effectiveHost"]).strip() if picked == 0 else None
         if picked == 1 or url and url != info["effectiveHost"]:
             def done(result):
@@ -1070,7 +1096,7 @@ class App(xbmcgui.WindowXML):
             if (self.store.pref("favorites_sort") or "manual") == "manual":
                 choices.append((tr("Rearrange favorite"), move))
             choices += [(tr("Sort favorites"), self.sort_favorites), (tr("Swap movies and series"), reverse)]
-        picked = xbmcgui.Dialog().contextmenu([c[0] for c in choices])
+        picked = select(show["title"], [c[0] for c in choices])
         if picked >= 0:
             choices[picked][1]()
 

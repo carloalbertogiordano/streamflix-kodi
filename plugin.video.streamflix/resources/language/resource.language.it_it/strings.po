@@ -219,10 +219,6 @@ msgctxt "#32054"
 msgid "Choose a provider"
 msgstr "Scegli un provider"
 
-msgctxt "#32055"
-msgid "Playback and content"
-msgstr "Riproduzione e contenuti"
-
 msgctxt "#32056"
 msgid "Clear Recently watched history"
 msgstr "Cancella cronologia Guardati di recente"
@@ -498,3 +494,11 @@ msgstr "Il video non parte"
 msgctxt "#32124"
 msgid "The video is stuck: restarting Kodi"
 msgstr "Il video è bloccato: riavvio Kodi"
+
+msgctxt "#32125"
+msgid "On"
+msgstr "Attivo"
+
+msgctxt "#32126"
+msgid "Off"
+msgstr "Disattivato"

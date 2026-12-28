@@ -219,10 +219,6 @@ msgctxt "#32054"
 msgid "Choose a provider"
 msgstr ""
 
-msgctxt "#32055"
-msgid "Playback and content"
-msgstr ""
-
 msgctxt "#32056"
 msgid "Clear Recently watched history"
 msgstr ""
@@ -497,4 +493,12 @@ msgstr ""
 
 msgctxt "#32124"
 msgid "The video is stuck: restarting Kodi"
+msgstr ""
+
+msgctxt "#32125"
+msgid "On"
+msgstr ""
+
+msgctxt "#32126"
+msgid "Off"
 msgstr ""

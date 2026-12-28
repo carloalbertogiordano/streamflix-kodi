@@ -271,6 +271,27 @@ def skip_intro():
     save("streamflix-intro.xml", [button(10, 1552, 940, 320, tr("Skip intro"), nav(left=None))])
 
 
+def menu():
+    """A list of choices on the right. Names have their value below, if any."""
+    def row(focused):
+        color = "FF000000" if focused else "FFFFFFFF"
+        name = lambda y, visible: label(24, y, 590, 48, "$INFO[ListItem.Label]", "font32", color,
+                                        "<selectedcolor>%s</selectedcolor><visible>%sString.IsEmpty(ListItem.Label2)</visible>%s"
+                                        % (color, visible, "<scroll>true</scroll>" if focused else ""))
+        return ((image(0, 0, 680, 92, '<texture border="8">rounded.png</texture>', "<colordiffuse>%s</colordiffuse>" % ACCENT) if focused else "")
+                + name(22, "") + name(6, "!")
+                + label(24, 50, 590, 36, "$INFO[ListItem.Label2]", "font27", "B3000000" if focused else "B3FFFFFF",
+                        "<selectedcolor>%s</selectedcolor>" % ("B3000000" if focused else "B3FFFFFF"))
+                + image(636, 38, 16, 16, "dot.png", "<colordiffuse>%s</colordiffuse><visible>ListItem.IsSelected</visible>" % (color if focused else ACCENT)))
+
+    save("streamflix-menu.xml", [themed("\n".join([
+        image(0, 0, 1920, 1080, "white.png", "<colordiffuse>B8181818</colordiffuse>"),
+        image(1160, 0, 760, 1080, "white.png", "<colordiffuse>FF181818</colordiffuse>"),
+        label(1224, 60, 640, 60, prop("heading"), "font45_title", extra="<scroll>true</scroll>"),
+        container("list", 10, 1200, 150, 680, 900, 680, 96, row, nav(left=None), "<orientation>vertical</orientation>"),
+    ]))])
+
+
 def window():
     heading = label(X, 50, 1700, 60, prop("title"), "font45_title")
     body = [
@@ -304,4 +325,5 @@ def window():
 textures()
 next_episode()
 skip_intro()
+menu()
 window()

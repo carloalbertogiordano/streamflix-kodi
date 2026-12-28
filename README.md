@@ -171,7 +171,9 @@ Open Settings, the last entry of the sidebar.
 
 | Entry | What it does |
 |---|---|
-| Playback and content | Automatic next episode, how early it starts, skipping intros (never, with a button, always; "never" also turns off the box at the credits), and the Recently watched row |
+| Play the next episode automatically, Seconds before the end to switch | Whether the next episode starts by itself, and how early |
+| Skip intro | Never, with a button, or always. "Never" also turns off the box at the credits |
+| Show Recently watched in the home page | That row, without what is already under Continue watching |
 | Color theme | The ten color themes of StreamFlix, one per profile |
 | Clear Recently watched history | Empties that row for the current profile and provider |
 | DNS over HTTPS (DoH) | Which server finds the providers' addresses. Cloudflare by default |
