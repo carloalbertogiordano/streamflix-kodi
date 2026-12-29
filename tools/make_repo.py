@@ -59,8 +59,9 @@ addons = ET.Element("addons")
 addons.extend([addon, ET.fromstring(REPOSITORY)])
 ET.ElementTree(addons).write(OUT / "addons.xml", encoding="UTF-8", xml_declaration=True)
 checksum(OUT / "addons.xml")
-# Kodi's file manager browses the links of this page, but ignores those into subfolders.
+# Kodi's file manager browses the links of this page, but ignores those into subfolders. After that it takes a file missing
+# from the page as not there, so without the last two the repository could not be read right after installing it.
 shutil.copy(repository, OUT)
-(OUT / "index.html").write_text(
-    '<!DOCTYPE html><title>StreamFlix for Kodi</title><a href="{0}">{0}</a>\n'.format(repository.name))
+(OUT / "index.html").write_text("<!DOCTYPE html><title>StreamFlix for Kodi</title>\n" + "".join(
+    '<a href="{0}">{0}</a><br>\n'.format(name) for name in (repository.name, "addons.xml", "addons.xml.sha256")))
 print(OUT, version)
