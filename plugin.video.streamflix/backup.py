@@ -12,7 +12,7 @@ from contextlib import closing
 
 SETTINGS = "settings.xml"  # Kodi's own file, so restore() only reads it.
 BACKEND = ".streamflix/preferences.properties"
-FILES = re.compile(r"profiles\.json|streamflix(-[0-9a-f]{32})?\.db|" + re.escape(BACKEND))
+FILES = re.compile(r"(profiles|themes)\.json|streamflix(-[0-9a-f]{32})?\.db|" + re.escape(BACKEND))
 
 
 class BackupError(Exception):
@@ -20,7 +20,7 @@ class BackupError(Exception):
 
 
 def save(folder, target):
-    names = ["profiles.json", SETTINGS, BACKEND] + [n for n in os.listdir(folder) if n.endswith(".db") and FILES.fullmatch(n)]
+    names = ["profiles.json", "themes.json", SETTINGS, BACKEND] + [n for n in os.listdir(folder) if n.endswith(".db") and FILES.fullmatch(n)]
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zip, tempfile.TemporaryDirectory() as temp:
         for name in names:
             path = os.path.join(folder, name)

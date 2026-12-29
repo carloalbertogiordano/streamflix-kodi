@@ -522,3 +522,27 @@ msgstr "Leggera, per dispositivi con poca memoria"
 msgctxt "#32131"
 msgid "Featured"
 msgstr "In evidenza"
+
+msgctxt "#32132"
+msgid "Install from a file"
+msgstr "Installa da file"
+
+msgctxt "#32133"
+msgid "Remove a theme"
+msgstr "Rimuovi un tema"
+
+msgctxt "#32134"
+msgid "This is not a theme file"
+msgstr "Questo non è un file di tema"
+
+msgctxt "#32135"
+msgid "The name of the theme must have 1 to 30 characters, without square brackets"
+msgstr "Il nome del tema deve avere da 1 a 30 caratteri, senza parentesi quadre"
+
+msgctxt "#32136"
+msgid "StreamFlix already has a theme with this name"
+msgstr "StreamFlix ha già un tema con questo nome"
+
+msgctxt "#32137"
+msgid "%s must be a color like #1E88E5"
+msgstr "%s deve essere un colore come #1E88E5"

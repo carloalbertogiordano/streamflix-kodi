@@ -945,7 +945,7 @@ class App(xbmcgui.WindowXML):
                 (tr("Skip intro"), tr(SKIP_INTRO[addon.getSettingInt("skip_intro")]), self.choose_skip_intro),
                 (tr("Show Recently watched in the home page"), *switch("recently_watched")),
                 (tr("Skin"), tr(dict(SKINS)[self.skin]), self.choose_skin),
-                (tr("Color theme"), theme if theme in list(themes.THEMES)[1:] else tr("Default"), self.choose_theme),
+                (tr("Color theme"), theme if theme in list(themes.available())[1:] else tr("Default"), self.choose_theme),
             ]
             choices = playback_choices + [
                 (tr("Clear Recently watched history"), "", self.clear_recent),
@@ -987,13 +987,31 @@ class App(xbmcgui.WindowXML):
             self.store.set_pref("skin", names[picked])
 
     def choose_theme(self):
-        names = list(themes.THEMES)
+        names, installed = list(themes.available()), list(themes.installed())
         current = self.store.pref("theme")
-        picked = select(tr("Color theme"), [tr("Default")] + names[1:],
-                        current=names.index(current) if current in names else 0)
-        if picked >= 0:
+        options = [tr("Default")] + names[1:] + [tr("Install from a file")] + ([tr("Remove a theme")] if installed else [])
+        picked = select(tr("Color theme"), options, current=names.index(current) if current in names else 0)
+        if picked == len(names):
+            self.install_theme()
+        elif picked > len(names):
+            removed = select(tr("Remove a theme"), installed)
+            if removed >= 0:
+                themes.remove(installed[removed])
+        elif picked >= 0:
             self.store.set_pref("theme", names[picked])
-            self.draw_theme()
+        self.draw_theme()
+
+    def install_theme(self):
+        source = xbmcgui.Dialog().browse(1, tr("Install from a file"), "files", ".json")
+        if not source:
+            return
+        try:
+            with xbmcvfs.File(source) as file:  # It may be in a network folder.
+                name = themes.install(file.readBytes(themes.LARGEST_FILE))
+        except backend.BackendError as e:
+            xbmcgui.Dialog().ok(tr("Color theme"), str(e))
+            return
+        self.store.set_pref("theme", name)
 
     def save_backup(self):
         folder = xbmcgui.Dialog().browse(3, tr("Where to save the backup"), "files")

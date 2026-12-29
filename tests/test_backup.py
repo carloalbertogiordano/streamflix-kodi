@@ -21,9 +21,10 @@ Store(p.database("default")).set_pref("provider", "D")
 (folder / ".streamflix").mkdir()
 (folder / backup.BACKEND).write_text("key=1")
 (folder / "settings.xml").write_text('<settings version="2"><setting id="skip_intro">2</setting><setting id="autoplay" default="true">true</setting></settings>')
+(folder / "themes.json").write_text("[]")
 (folder / "home-A.json").write_text("[]")
 backup.save(folder, target)
-assert len(zipfile.ZipFile(target).namelist()) == 5, "no caches"
+assert len(zipfile.ZipFile(target).namelist()) == 6, "no caches"
 
 new = Path(tempfile.mkdtemp())
 Store(new / "streamflix.db").set_pref("provider", "old")
@@ -64,5 +65,5 @@ with zipfile.ZipFile(target) as old, zipfile.ZipFile(evil, "w") as out:
     out.writestr("service.py", "x")
 backup.restore(new, evil)
 assert not (new.parent / "outside.db").exists() and not (new / "service.py").exists(), "only the files of a backup"
-assert sorted(os.listdir(new)) == sorted([".streamflix", "profiles.json", "streamflix.db", os.path.basename(again.database())])
+assert sorted(os.listdir(new)) == sorted([".streamflix", "profiles.json", "themes.json", "streamflix.db", os.path.basename(again.database())])
 print("ok")

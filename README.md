@@ -32,7 +32,7 @@ This add-on hosts no videos. It shows what third-party sites offer: check that y
 - Profiles, each with its own provider, history and favorites, and a PIN if you like
 - Audio tracks and subtitles chosen from Kodi's normal player menus, and remembered for each show
 - Three skins: Classic, Cinema with wide pictures, and Light for devices with little memory
-- Color themes, and a backup of everything in one file
+- Color themes, also [your own](THEMES.md), and a backup of everything in one file
 - DNS over HTTPS, and a way to change a provider's address when its site moves
 
 The interface follows Kodi's language: Italian if Kodi is in Italian, English otherwise.
@@ -176,10 +176,10 @@ Open Settings, the last entry of the sidebar.
 | Skip intro | Never, with a button, or always. "Never" also turns off the box at the credits |
 | Show Recently watched in the home page | That row, without what is already under Continue watching |
 | Skin | Classic, Cinema (the selected title fills the top of the page, with wide pictures below) or Light (no backgrounds and no animations). One per profile |
-| Color theme | The ten color themes of StreamFlix, one per profile |
+| Color theme | The ten color themes of StreamFlix, or one [from a file](THEMES.md). One per profile |
 | Clear Recently watched history | Empties that row for the current profile and provider |
 | DNS over HTTPS (DoH) | Which server finds the providers' addresses. Cloudflare by default |
-| Save a backup, Restore a backup | One zip file with profiles, history, favorites and settings, on a disk or a network folder. Restoring replaces what is there. It also holds your TMDb key, so do not share it |
+| Save a backup, Restore a backup | One zip file with profiles, history, favorites, installed themes and settings, on a disk or a network folder. Restoring replaces what is there. It also holds your TMDb key, so do not share it |
 | Custom TMDb API key | Your own TMDb key, instead of the built-in one |
 | Provider address | The address of the current provider |
 
@@ -232,6 +232,7 @@ Everything stays on the device, in `~/.kodi/userdata/addon_data/plugin.video.str
 | `streamflix.db` | History, favorites, languages and provider of the first profile |
 | `streamflix-<id>.db` | The same, for each other profile |
 | `profiles.json` | Profile names and colors |
+| `themes.json` | The color themes you installed |
 | `.streamflix/` | Backend settings: DNS, TMDb key, provider addresses |
 
 To back up, use **Save a backup** in the settings. The backend accepts connections only from the device itself. It contacts the
@@ -264,6 +265,7 @@ To add a text to the code, write it in English inside `tr("...")`, then add it w
 | `plugin.video.streamflix/service.py` | Runs the backend, saves progress, offers the next episode |
 | `plugin.video.streamflix/backend.py` | Talks to the backend |
 | `plugin.video.streamflix/store.py`, `profiles.py` | What is remembered |
+| `themes/` | Color themes to install, see [THEMES.md](THEMES.md) |
 | `backend/` | The StreamFlix Desktop commit in use, the changes made to it, and how to build it |
 | `tools/` | Generators for the window layouts and the Kodi repository |
 

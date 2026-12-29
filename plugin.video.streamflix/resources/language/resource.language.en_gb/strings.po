@@ -522,3 +522,27 @@ msgstr ""
 msgctxt "#32131"
 msgid "Featured"
 msgstr ""
+
+msgctxt "#32132"
+msgid "Install from a file"
+msgstr ""
+
+msgctxt "#32133"
+msgid "Remove a theme"
+msgstr ""
+
+msgctxt "#32134"
+msgid "This is not a theme file"
+msgstr ""
+
+msgctxt "#32135"
+msgid "The name of the theme must have 1 to 30 characters, without square brackets"
+msgstr ""
+
+msgctxt "#32136"
+msgid "StreamFlix already has a theme with this name"
+msgstr ""
+
+msgctxt "#32137"
+msgid "%s must be a color like #1E88E5"
+msgstr ""
