@@ -4,7 +4,9 @@ What is planned, in order. Move finished features to the list in the [README](RE
 
 ## Features
 
-Nothing planned.
+- [ ] Search page with results that appear while typing, and the latest searches to pick again.
+- [ ] Typing from the phone, voice included: Kore already opens its own text box when Kodi asks for text. Check it with the search,
+  explain it in the README, and keep it reachable from the new search page.
 
 ## To check
 
