@@ -217,6 +217,10 @@ this version leaves it out because it does not fit in 2 GB of memory.
 **No voices, only music and effects.** Check the audio output: a stereo device on a surround output can lose the center channel.
 In Settings > **System** > **Audio**, set the number of channels to 2.0.
 
+**The sound disappears after changing the audio track.** On systems with PipeWire, Kodi 20 can get stuck while it opens the audio
+output again. Stop the video and play it again. To avoid it, in Settings > **System** > **Audio** set the output configuration to
+**Fixed**. This turns off passthrough, so leave it as it is if your receiver decodes Dolby or DTS.
+
 **Kodi shows an old version of the add-on.** Restart Kodi.
 
 **Reporting a problem.** Open an issue with your system, the Kodi version, the provider and what you did. The lines containing
