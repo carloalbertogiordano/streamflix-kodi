@@ -1,5 +1,5 @@
 diff --git a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
-index 5c329b9a..f0ca3b6e 100644
+index 6c5ecd3e..7623b81d 100644
 --- a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
 +++ b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/Backend.kt
 @@ -12,6 +12,8 @@ import com.streamflixreborn.streamflix.providers.IptvProvider
@@ -191,10 +191,10 @@ index 5c329b9a..f0ca3b6e 100644
          else response.contentType ?: "application/octet-stream"
 diff --git a/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/StreamBuffer.kt b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/StreamBuffer.kt
 new file mode 100644
-index 00000000..e4810984
+index 00000000..caae0745
 --- /dev/null
 +++ b/desktop/src/main/kotlin/com/streamflixreborn/streamflix/desktop/StreamBuffer.kt
-@@ -0,0 +1,235 @@
+@@ -0,0 +1,239 @@
 +package com.streamflixreborn.streamflix.desktop
 +
 +import com.streamflixreborn.streamflix.utils.NetworkClient
@@ -367,6 +367,7 @@ index 00000000..e4810984
 +}
 +
 +private class Stream {
++    val opened = System.nanoTime()
 +    @Volatile
 +    var lower: Long? = null  // Bandwidth of the next quality down.
 +    val tracks = ConcurrentHashMap<String, Track>()
@@ -400,6 +401,8 @@ index 00000000..e4810984
 +    val segments = lines.filter { !it.startsWith("#") }.map(resolve)
 +    val durations = lines.filter { it.startsWith("#EXTINF:") }.map { it.drop(8).substringBefore(',').toDoubleOrNull() ?: 0.0 }
 +    if ("#EXT-X-ENDLIST" !in lines || lines.any { it.startsWith("#EXT-X-BYTERANGE") } || segments.size != durations.size) return
++    // Kodi gets subtitles as files. Those of the next episode are read while this one plays, and must not take its place.
++    if (segments.any { it.substringBefore('?').endsWith(".vtt", ignoreCase = true) }) return
 +    if (stream.tracks.containsKey(url)) return
 +    val track = Track(segments, durations, headers)
 +    stream.tracks[url] = track
@@ -418,7 +421,8 @@ index 00000000..e4810984
 +    if (playing != token) {
 +        playing = token
 +        streams.filterKeys { it != token }.values.forEach { old -> old.tracks.values.forEach { it.clear() } }
-+        if (streams.size > 10) streams.keys.filter { it != token }.take(streams.size - 10).forEach { streams.remove(it) }
++        // The oldest first: a late request of the video before must not remove the one that has just been opened.
++        streams.entries.filter { it.key != token }.sortedBy { it.value.opened }.take((streams.size - 10).coerceAtLeast(0)).forEach { streams.remove(it.key) }
 +    }
 +    return true to track.get(index)
 +}
