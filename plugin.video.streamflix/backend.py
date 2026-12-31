@@ -117,7 +117,7 @@ def playlist_subtitles(master):
         forced = ".forced" if attributes.get("FORCED") == "YES" else ""
         # Kodi reads the track name, flags and language from the file name.
         path = os.path.join(folder, "%02d %s%s.%s.vtt" % (index, name, forced, attributes.get("LANGUAGE", "und")))
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path.encode(), "w", encoding="utf-8") as f:  # Python in Kodi may only know ASCII file names.
             f.write("\n\n".join(parts))
         return path
 
