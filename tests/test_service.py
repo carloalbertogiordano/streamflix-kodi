@@ -447,4 +447,25 @@ for hour, yday, playing, expected in ((5, 1, False, 0), (6, 1, True, 0), (6, 1, 
     service.time.localtime = lambda: MagicMock(tm_hour=hour, tm_yday=yday)
     day = service.look_for_updates(player, day)
     assert update.call_count == expected, "once a day, at six, not during a video"
+
+# A window left open during an update: Kodi restarts at the first key, when the TV is surely on.
+restarts.clear()
+window, idle, playing = ["old"], [1], [False]
+service.xbmcgui.Window.return_value.getProperty.side_effect = lambda name: window[0] if name == backend.RUNNING else ""
+service.xbmc.getGlobalIdleTime = lambda: idle[0]
+player.isPlaying = lambda: playing[0]
+long_ago = clock[0] - 100
+for window[0], idle[0], playing[0], started_at, expected, why in (
+    ("", 1, False, long_ago, False, "no window"),
+    (backend.VERSION, 1, False, long_ago, False, "the window is new"),
+    ("old", 500, False, long_ago, False, "nobody is there"),
+    ("old", 1, True, long_ago, False, "a video is playing"),
+    ("old", 1, False, clock[0], False, "other add-ons may be updating"),
+    ("old", 1, False, long_ago, True, "restart"),
+    ("1", 1, False, long_ago, True, "0.9.2 and older"),
+):
+    restarts.clear()
+    service.replace_old_window(player, started_at)
+    assert restarts == [service.RESTART] * expected, why
+
 print("ok")

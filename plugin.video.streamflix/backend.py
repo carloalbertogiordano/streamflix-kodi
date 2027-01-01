@@ -17,11 +17,13 @@ import xbmcvfs
 
 ID = "plugin.video.streamflix"
 ADDON = xbmcaddon.Addon(ID)
+VERSION = ADDON.getAddonInfo("version")
 PATH = xbmcvfs.translatePath(ADDON.getAddonInfo("path"))
 PROFILE = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
 os.makedirs(PROFILE, exist_ok=True)
 
 PORT = 38917
+RUNNING = "streamflix.running"  # Kodi home window property: the version of the open StreamFlix window.
 RESTART = "streamflix.restart"  # Kodi home window property: asks the service to start the backend again.
 BASE = "http://127.0.0.1:%d" % PORT
 HOME_CACHE_SECONDS = 1800

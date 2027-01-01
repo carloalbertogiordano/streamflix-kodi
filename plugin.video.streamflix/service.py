@@ -24,6 +24,7 @@ ENDED = 6  # Seconds. With more left than this, the video broke off.
 SKIP = 10  # Seconds.
 UPDATES_AT = 6
 RETRY_AFTER = 60  # A video that breaks again sooner than this is tried again more and more slowly.
+SETTLED = 60  # Time for Kodi to finish updating other add-ons.
 CLOSING = 5  # Kodi may report the end of a replaced video more than once.
 OPENING = 40  # Time for a video to start before trying again.
 RESTART = 65  # Exit code that makes Kodi's launcher start it again.
@@ -240,9 +241,7 @@ class Player(xbmc.Player):
         xbmc.log("StreamFlix: Kodi's player is stuck, restarting Kodi", xbmc.LOGERROR)
         with open(stuck_path(), "w", encoding="utf-8") as f:
             json.dump(dict(playing, at=time.time(), times=self.resumed["times"] + 1 if again else 1), f)
-        xbmcgui.Dialog().notification("StreamFlix", tr("The video is stuck: restarting Kodi"), xbmcgui.NOTIFICATION_WARNING)
-        xbmc.Monitor().waitForAbort(3)  # Time to read that.
-        os._exit(RESTART)
+        restart_kodi(tr("The video is stuck: restarting Kodi"))
 
     def resume(self):
         """After unstick(): the same video again, the second time without subtitles, as Kodi was loading them when it happened."""
@@ -537,6 +536,22 @@ def start():
     )
 
 
+def restart_kodi(reason):
+    xbmcgui.Dialog().notification("StreamFlix", reason, xbmcgui.NOTIFICATION_WARNING)
+    xbmc.Monitor().waitForAbort(3)  # Time to read that.
+    os._exit(RESTART)
+
+
+def replace_old_window(player, started):
+    """A window left open during an update keeps running the old code, and Kodi can crash when it closes.
+    So Kodi restarts, at the first key: until then the TV may be off, and Kodi would start without a picture."""
+    version = xbmcgui.Window(10000).getProperty(backend.RUNNING)
+    if version in ("", backend.VERSION) or player.isPlaying():
+        return
+    if time.time() - started > SETTLED and xbmc.getGlobalIdleTime() < 2:
+        restart_kodi(tr("StreamFlix was updated: restarting Kodi"))
+
+
 def look_for_updates(player, day):
     """Once a day, early. Kodi looks 24 hours after the last time, and an update in the evening would stop the video."""
     now = time.localtime()
@@ -557,7 +572,7 @@ def main():
     player = Player()
     process = start()
     player.resume()
-    day = None
+    day, started = None, time.time()
     try:
         while not monitor.waitForAbort(1):
             try:
@@ -568,6 +583,7 @@ def main():
             except Exception:  # Kodi's callbacks can end the video at any point. Leaving would take the backend down too.
                 xbmc.log("StreamFlix: %s" % traceback.format_exc(), xbmc.LOGERROR)
             day = look_for_updates(player, day)
+            replace_old_window(player, started)
             home = xbmcgui.Window(10000)
             if home.getProperty(backend.RESTART):
                 home.clearProperty(backend.RESTART)

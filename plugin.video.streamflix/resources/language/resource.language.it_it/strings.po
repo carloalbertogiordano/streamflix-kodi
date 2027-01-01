@@ -546,3 +546,7 @@ msgstr "StreamFlix ha già un tema con questo nome"
 msgctxt "#32137"
 msgid "%s must be a color like #1E88E5"
 msgstr "%s deve essere un colore come #1E88E5"
+
+msgctxt "#32138"
+msgid "StreamFlix was updated: restarting Kodi"
+msgstr "StreamFlix si è aggiornato: riavvio Kodi"

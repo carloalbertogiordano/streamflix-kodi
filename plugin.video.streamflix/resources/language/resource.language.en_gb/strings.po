@@ -546,3 +546,7 @@ msgstr ""
 msgctxt "#32137"
 msgid "%s must be a color like #1E88E5"
 msgstr ""
+
+msgctxt "#32138"
+msgid "StreamFlix was updated: restarting Kodi"
+msgstr ""

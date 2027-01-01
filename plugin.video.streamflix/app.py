@@ -25,7 +25,6 @@ from store import Store, episode, movie
 SIDEBAR, HERO_BUTTON, WATCH_BUTTON, FAVORITE_BUTTON, TRAILER_BUTTON, TO_CONTENT = 10, 201, 301, 302, 303, 99
 GRID, EPISODES, PROVIDERS, PROFILES, FIRST_ROW, ROWS = 400, 500, 600, 700, 2000, 24
 SKINS = [("", "Classic"), ("cinema", "Cinema"), ("light", "Light, for devices with little memory")]  # One XML file each.
-RUNNING = "streamflix.running"
 HERO_SECONDS = 8
 SKIP_INTRO = ("Never", "Show a button", "Always")  # In the order of settings.xml.
 LEARNED = ("overview", "logo", "banner", "released", "rating", "runtime")
@@ -1203,9 +1202,9 @@ def skin_of(store):
 
 def main():
     home = xbmcgui.Window(10000)
-    if home.getProperty(RUNNING):
+    if home.getProperty(backend.RUNNING):
         return
-    home.setProperty(RUNNING, "1")
+    home.setProperty(backend.RUNNING, backend.VERSION)
     try:
         again, unlocked = True, False
         while again:
@@ -1213,7 +1212,7 @@ def main():
             window = App("streamflix%s.xml" % (skin and "-" + skin), backend.PATH, "Default", "1080i")
             again, unlocked = window.start(skin, unlocked), True
     finally:
-        home.clearProperty(RUNNING)
+        home.clearProperty(backend.RUNNING)
 
 
 if __name__ == "__main__":
